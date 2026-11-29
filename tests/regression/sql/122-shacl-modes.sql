@@ -150,20 +150,25 @@ SELECT (pgrdf.validate(12201, 12202, 'sparql', false) ? 'error') AS d_has_error_
 SELECT jsonb_typeof(pgrdf.validate(12201, 12202, 'sparql', false) -> 'conforms') AS d_conforms_type;
 
 -- ─── E — §5.3 #2 — validation against a materialised graph ──────
--- ex:fido is typed ex:Dog; AnimalShape targets ex:Animal and
--- requires ex:name (minCount 1). fido is an ex:Animal ONLY via the
--- RDFS rdfs9 entailment (ex:Dog ⊑ ex:Animal). Pre-materialize the
--- shape has no target ⇒ conforms. After `pgrdf.materialize(g,
--- 'rdfs')` the entailed `ex:fido a ex:Animal` makes fido a target;
--- it lacks ex:name ⇒ a violation against an entailment-bound focus.
+-- ex:fido has no type, only an ex:hasOwner; AnimalShape targets
+-- ex:Animal and requires ex:name (minCount 1). fido is an ex:Animal
+-- ONLY via the RDFS rdfs2 entailment (the rdfs:domain of ex:hasOwner).
+-- Pre-materialize the shape has no target ⇒ conforms. After
+-- `pgrdf.materialize(g, 'rdfs')` the entailed `ex:fido a ex:Animal`
+-- makes fido a target; it lacks ex:name ⇒ a violation against an
+-- entailment-bound focus.
+-- 0.6.43: the entailment used to be rdfs:subClassOf (rdfs9). A class
+-- target selects the instances of subclasses declared in the data graph
+-- (SHACL §1.5), which shacl 0.3.42 applies, so that fixture was already
+-- a target before materialize. SHACL never infers from rdfs:domain.
 DO $$
 BEGIN
   PERFORM pgrdf.add_graph(12203);
   PERFORM pgrdf.parse_turtle(
     '@prefix ex: <http://example.org/> .
      @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-     ex:Dog rdfs:subClassOf ex:Animal .
-     ex:fido a ex:Dog .',
+     ex:hasOwner rdfs:domain ex:Animal .
+     ex:fido ex:hasOwner ex:bob .',
     12203);
   PERFORM pgrdf.add_graph(12204);
   PERFORM pgrdf.parse_turtle(
@@ -175,10 +180,10 @@ BEGIN
     12204);
 END $$;
 
--- Pre-materialize: fido is only ex:Dog ⇒ no target ⇒ conforms.
+-- Pre-materialize: fido has no type ⇒ no target ⇒ conforms.
 SELECT (pgrdf.validate(12203, 12204) ->> 'conforms') AS e_pre_conforms;
 
--- Materialise the RDFS closure. rdfs9 derives `ex:fido a ex:Animal`.
+-- Materialise the RDFS closure. rdfs2 derives `ex:fido a ex:Animal`.
 SELECT 'materialised' AS e_step
   FROM (SELECT pgrdf.materialize(12203, 'rdfs')) _m;
 
