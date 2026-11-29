@@ -171,10 +171,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ACTIVE TARGET moved to pg18 only (2026-07-16, #63). pg17 and
-        # pg14-16 are PRESERVED below (do NOT delete) — one active major,
-        # no attested-artifact bloat. Restore the full matrix when stable.
-        # pg: ["14", "15", "16", "17", "18"]
+        # ACTIVE TARGET is pg18 only (#63). pgrx 0.20 builds 15-19; the
+        # full matrix is PRESERVED below (do NOT delete) — one active
+        # major, no attested-artifact bloat. PG 19 is CI-tested, not
+        # shipped (#74).
+        # pg: ["15", "16", "17", "18", "19"]
         pg: ["18"]
         arch: [amd64, arm64]
     runs-on: ubuntu-22.04
@@ -306,8 +307,8 @@ jobs:
           # ACTIVE TARGET moved to pg18 only (#63). Aggregate index
           # references the pg18 × {amd64, arm64} pair. The full-matrix
           # form is PRESERVED below (do NOT delete) — restore verbatim
-          # when pg14/15/16 come back into the leaf matrix.
-          # for pg in 14 15 16 17 18; do for arch in amd64 arm64; do
+          # when more majors come back into the leaf matrix.
+          # for pg in 15 16 17 18 19; do for arch in amd64 arm64; do
           #   REFS="$REFS ${REG}:${VER}-pg${pg}-${arch}"
           # done; done
           for pg in 18; do for arch in amd64 arm64; do

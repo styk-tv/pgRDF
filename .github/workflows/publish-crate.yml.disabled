@@ -15,7 +15,7 @@ name: publish-crate
 # to the `pgrdf` crate. Created at https://crates.io/settings/tokens and
 # stored at https://github.com/styk-tv/pgRDF/settings/secrets/actions.
 #
-# Why `--no-verify`: pgrx requires an explicit `pg14|pg15|pg16|pg17`
+# Why `--no-verify`: pgrx requires an explicit `pg15|pg16|pg17|pg18|pg19`
 # feature and a matching `pg_config` to compile. crates.io's verify step
 # runs a plain `cargo build` with no features, which fails by design
 # (see Cargo.toml comment above the `default = []` feature block). The

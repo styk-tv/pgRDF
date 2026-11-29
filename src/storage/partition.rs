@@ -116,7 +116,7 @@ pub(crate) fn acquire_partition_ddl_gate() {
 ///    observe the partition and skip its own `CREATE`.
 /// 4. `CREATE TABLE IF NOT EXISTS … PARTITION OF …` — belt-and-
 ///    suspenders. `IF NOT EXISTS` on `CREATE TABLE … PARTITION OF`
-///    is valid on every supported server (PG 14–17; supported since
+///    is valid on every supported server (PG 15–19; supported since
 ///    PG 10). With the advisory lock + re-check it should never
 ///    actually fire, but it removes the last theoretical window.
 fn create_partition_impl(part_name: &str, graph_id: i64) {

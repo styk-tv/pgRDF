@@ -15,12 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ACTIVE TARGET moved to pg18 only (2026-07-16, #63): E-006
-        # resolved, pgrx 0.19.1 builds PG 18. The pg15/amd64 flake work +
-        # pg14/15/16 restoration remain tracked; the previous full matrix
-        # is PRESERVED below, do NOT delete it — one active major, no
-        # release-artifact bloat.
-        # pg: ["14", "15", "16", "17", "18"]
+        # ACTIVE TARGET is pg18 only (#63). pgrx 0.20 builds 15-19; the
+        # full matrix is PRESERVED below, do NOT delete it — one active
+        # major, no release-artifact bloat. PG 19 is CI-tested, not
+        # shipped (#74).
+        # pg: ["15", "16", "17", "18", "19"]
         pg: ["18"]
         arch: [amd64, arm64]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}

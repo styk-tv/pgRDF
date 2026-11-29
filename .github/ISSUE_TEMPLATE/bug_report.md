@@ -8,7 +8,7 @@ labels: bug
 
 - pgRDF version (or commit SHA):
 - PostgreSQL major version:
-- Install path: GUC drop-in (PG 18+) / entrypoint-copy (PG 14-17) / `cargo pgrx run` / other
+- Install path: GUC drop-in (PG 18+) / entrypoint-copy (PG 15-17) / `cargo pgrx run` / other
 - OS + arch (e.g. ubuntu-22.04 amd64, debian-12 arm64):
 
 ## What happened

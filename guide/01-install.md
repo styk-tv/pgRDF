@@ -161,8 +161,10 @@ the Sigstore transparency log. Digests for every architecture are in
 [LATEST.md](../LATEST.md).
 ## F. From source
 
-Building needs Rust and `cargo-pgrx`. See [INSTALL.md](../INSTALL.md)
-for building against your own PostgreSQL, and
+Building needs Rust and `cargo-pgrx`. A source build supports
+PostgreSQL 15 to 19; the release files above are for 18, and CI builds
+and tests 18 and 19. PostgreSQL 14 is supported up to 0.6.42. See
+[INSTALL.md](../INSTALL.md) for building against your own PostgreSQL, and
 [compose/README.md](../compose/README.md) for the Docker-based
 development setup.
 

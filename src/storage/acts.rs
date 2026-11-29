@@ -602,8 +602,8 @@ fn set_graph_owner(graph_id: i64, role: &str) -> String {
     };
     // The target must be an existing role; its stored spelling is the
     // catalog's. `can_be` follows ALTER ... OWNER TO: PG 16 asks for the
-    // SET option, earlier servers for membership.
-    let can_be = if cfg!(any(feature = "pg14", feature = "pg15")) {
+    // SET option, PG 15 for membership.
+    let can_be = if cfg!(feature = "pg15") {
         "MEMBER"
     } else {
         "SET"
@@ -959,12 +959,10 @@ mod tests {
                 "pgrdf.{name} must refuse a control character"
             );
         }
-        if cfg!(not(feature = "pg14")) {
-            assert!(
-                !act_as(None, "SET LOCAL pgrdf.workspce = 'typo'").starts_with("ok"),
-                "a misspelt pgrdf.* name must be an error"
-            );
-        }
+        assert!(
+            !act_as(None, "SET LOCAL pgrdf.workspce = 'typo'").starts_with("ok"),
+            "a misspelt pgrdf.* name must be an error"
+        );
     }
 
     /// The act record is written by the engine. A role holding every

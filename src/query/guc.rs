@@ -609,8 +609,8 @@ pub fn register() {
         GucFlags::default(),
     );
     // Every pgrdf.* setting is defined above. Reserving the prefix makes a
-    // misspelt name an error instead of a silent new placeholder (PG 15+).
-    #[cfg(not(feature = "pg14"))]
+    // misspelt name an error instead of a silent new placeholder (PG 15+,
+    // which is every major pgRDF builds for).
     unsafe {
         pgrx::pg_sys::MarkGUCPrefixReserved(c"pgrdf".as_ptr());
     }
