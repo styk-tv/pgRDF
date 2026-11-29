@@ -48,12 +48,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ACTIVE TARGET moved to pg18 only (2026-07-16, #63): E-006
-        # resolved, pgrx 0.19.1 builds PG 18. pg17 (and pg14-16) are
-        # PRESERVED below but NOT run — one active major, no CI bloat.
-        # Restore the full matrix verbatim once the multi-PG bar is stable.
-        # pg: ["14", "15", "16", "17", "18"]
-        pg: ["18"]
+        # Active majors: 18 (the released bundle) and 19 (built and
+        # tested, not shipped; #74). pgrx 0.20 builds 15-19; 15-17 are
+        # PRESERVED below but NOT run, to keep CI to the majors in use.
+        # pg: ["15", "16", "17", "18", "19"]
+        pg: ["18", "19"]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -84,12 +83,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ACTIVE TARGET moved to pg18 only (2026-07-16, #63): E-006
-        # resolved, pgrx 0.19.1 builds PG 18. pg17 (and pg14-16) are
-        # PRESERVED below but NOT run — one active major, no CI bloat.
-        # Restore the full matrix verbatim once the multi-PG bar is stable.
-        # pg: ["14", "15", "16", "17", "18"]
-        pg: ["18"]
+        # Same majors as the clippy job: 18 shipped, 19 tested (#74).
+        # pg: ["15", "16", "17", "18", "19"]
+        pg: ["18", "19"]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -140,7 +136,15 @@ jobs:
           set -euo pipefail
           ver="$(sed -n "s/^default_version = '\(.*\)'/\1/p" pgrdf.control)"
           prev="$(basename sql/pgrdf--*--"${ver}".sql | sed -E 's/^pgrdf--(.*)--.*\.sql$/\1/')"
-          pkg="pgrdf-${prev}-pg${{ matrix.pg }}-glibc-amd64"
+          # Releases publish PostgreSQL 18 packages. The install script pgrx
+          # generates does not depend on the major (the 18 and 19 scripts
+          # hold the same statements, compared when 19 was added in 0.6.43),
+          # so a major the previous release has no package for takes the SQL
+          # from its 18 package.
+          pkg_pg="${{ matrix.pg }}"
+          gh release view "v${prev}" --json assets --jq '.assets[].name' \
+            | grep -qx "pgrdf-${prev}-pg${pkg_pg}-glibc-amd64.tar.gz" || pkg_pg=18
+          pkg="pgrdf-${prev}-pg${pkg_pg}-glibc-amd64"
           work="$(mktemp -d)"
           gh release download "v${prev}" -p "${pkg}.tar.gz" -p SHA256SUMS -D "$work"
           ( cd "$work" && grep " ${pkg}.tar.gz\$" SHA256SUMS | sha256sum -c - )
