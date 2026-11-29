@@ -1,17 +1,16 @@
 [package]
 name = "pgrdf"
-version = "0.6.42"
+version = "0.6.43"
 # #72: edition 2024 + resolver "3" — pgrx 0.17+ migrated and 0.19
 # restated it; staying on 2021 was drift, not breakage. resolver "3"
 # is edition 2024's default, declared explicitly because the workspace
 # reads clearer than the implication.
 edition = "2024"
 resolver = "3"
-# MSRV. The shared builder (ck-rust-builder:trixie-pg18, rustc 1.97.1)
-# is the only Rust pgRDF artifacts are actually produced against; the
-# check-cfg lint block below assumes 1.91+ strict check-cfg, and pgrx
-# =0.20.1 imposes the 1.99.1 floor this declares. Bump together with the
-# builder image when upgrading.
+# MSRV. pgrx =0.20.1 requires 1.99.1. Release bytes are built in
+# compose/builder.Containerfile (FROM rust:1.99.1-trixie); the same
+# version names compose/rust-builder.Containerfile and the build_base
+# in release.yml and oci-publish.yml. Bump them together.
 rust-version = "1.99.1"
 license = "MIT"
 authors = ["Peter Styk"]
