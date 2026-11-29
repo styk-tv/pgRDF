@@ -6,7 +6,7 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ## [Unreleased]
 
-## [0.6.42] — 2026-11-25
+## [0.6.42] — 2026-11-29
 
 Knowing the graphs takes milliseconds. pgRDF now keeps a count per graph as it
 writes, and one for the dictionary, so listing the graphs with their sizes no
