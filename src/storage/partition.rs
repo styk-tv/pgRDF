@@ -392,10 +392,11 @@ pub(crate) fn storage_owner_oid() -> Option<pgrx::pg_sys::Oid> {
         if rel == pgrx::pg_sys::InvalidOid {
             return None;
         }
-        let tup = pgrx::pg_sys::SearchSysCache1(
-            pgrx::pg_sys::SysCacheIdentifier::RELOID as i32,
-            pgrx::pg_sys::Datum::from(rel),
-        );
+        // The cache identifier is a u32 constant up to PostgreSQL 18 and an
+        // i32 on 19, so the cast is needed on one and a no-op on the other.
+        #[allow(clippy::unnecessary_cast)]
+        let reloid = pgrx::pg_sys::SysCacheIdentifier::RELOID as i32;
+        let tup = pgrx::pg_sys::SearchSysCache1(reloid, pgrx::pg_sys::Datum::from(rel));
         if tup.is_null() {
             return None;
         }
