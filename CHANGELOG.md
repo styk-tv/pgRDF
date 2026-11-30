@@ -45,6 +45,16 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ### Fixed
 
+- **guide/06 described validation modes that have changed since 0.6.35.**
+  - It said `sh:sparql` in a property shape is not evaluated. A test now shows
+    it is, in `'native'` and `'pgrdf'` mode.
+  - It said `'sparql'` mode evaluates few constraints and refuses most shapes.
+    All 98 W3C Core tests pass in it.
+  - It gave `sh:sparql` as an example of a constraint refused under `'sparql'`.
+    Nothing is refused there today.
+
+  The one limitation that remains, SPARQL-based constraint components, is now
+  the one the guide names (#191).
 - The `META.json` description, which PGXN shows, said "W3C-conformant SHACL
   Core validator (25/25)". It now states what is measured: all 98 Core tests
   pass on the `sh:conforms` verdict. Stale counts in the W3C harness READMEs,
