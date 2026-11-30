@@ -24,9 +24,9 @@ jobs:
         arch: [amd64, arm64]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       # Pre-build version-coherence gate (PROVENANCE.md Rule 7).
       #
@@ -168,6 +168,14 @@ jobs:
           GLIBC_FLOOR=$(objdump -T "${OUT}/lib/pgrdf.so" 2>/dev/null \
             | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -V | tail -1 || true)
           [ -n "${GLIBC_FLOOR}" ] || GLIBC_FLOOR="unknown"
+          # The builder base this artifact was built FROM, read from the
+          # Containerfile the build above used: the tag (same form as
+          # before, e.g. rust:1.99.1-trixie) and, separately, its digest.
+          BUILD_BASE_REF=$(sed -n 's/^FROM \(docker\.io\/library\/rust:[^ ]*@sha256:[0-9a-f]\{64\}\) AS builder$/\1/p' compose/builder.Containerfile)
+          [ -n "${BUILD_BASE_REF}" ] || { echo "::error::no digest-pinned 'AS builder' base in compose/builder.Containerfile"; exit 1; }
+          BUILD_BASE_NAME="${BUILD_BASE_REF%@*}"
+          BUILD_BASE="${BUILD_BASE_NAME#docker.io/library/}"
+          BUILD_BASE_DIGEST="${BUILD_BASE_REF#*@}"
           cat > "${OUT}/MANIFEST.json" <<JSON
           {
             "component": "pgrdf",
@@ -176,12 +184,12 @@ jobs:
             "runtime": { "fn": "pgrdf.version()", "value": "${VER}", "source": "env!(CARGO_PKG_VERSION) compile-time; asserted == tag pre-build + boot-gated in oci-publish" },
             "install_sql": "${INSTALL_SQL}",
             "upgrade_sql": "${UPGRADE_SQL}",
-            "platform": { "pg_major": "${{ matrix.pg }}", "arch": "${{ matrix.arch }}", "base": "postgres:18-trixie (glibc)", "build_base": "rust:1.99.1-trixie", "glibc_floor": "${GLIBC_FLOOR}" },
+            "platform": { "pg_major": "${{ matrix.pg }}", "arch": "${{ matrix.arch }}", "base": "postgres:18-trixie (glibc)", "build_base": "${BUILD_BASE}", "build_base_digest": "${BUILD_BASE_DIGEST}", "glibc_floor": "${GLIBC_FLOOR}" },
             "build": { "tag": "${GITHUB_REF_NAME}", "git_sha": "${GITHUB_SHA}", "built": "${BUILT}" },
             "integrity": "SHA256SUMS (sibling file)"
           }
           JSON
-          echo "MANIFEST platform: base=postgres:18-trixie build_base=rust:1.99.1-trixie arch=${{ matrix.arch }} glibc_floor=${GLIBC_FLOOR}"
+          echo "MANIFEST platform: base=postgres:18-trixie build_base=${BUILD_BASE}@${BUILD_BASE_DIGEST} arch=${{ matrix.arch }} glibc_floor=${GLIBC_FLOOR}"
           # SHA256SUMS hashes every file INCLUDING MANIFEST.json (covers it for integrity).
           ( cd "${OUT}" && find . -type f ! -name SHA256SUMS -print0 | xargs -0 sha256sum > SHA256SUMS )
           tar czf "${OUT}.tar.gz" "${OUT}"
@@ -230,7 +238,7 @@ jobs:
           [ -f "${OUT}/share/extension/${MAN_INSTALL}" ] || { echo "::error::MANIFEST.json install_sql=${MAN_INSTALL} not in layout."; exit 1; }
           echo "✓ MANIFEST.json: version=$(jq -r .version "${MAN}") extversion=$(jq -r .extversion "${MAN}") runtime=$(jq -r .runtime.value "${MAN}")"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.pack.outputs.tarball }}
           path: ${{ steps.pack.outputs.tarball }}
@@ -239,7 +247,7 @@ jobs:
     needs: build
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         # Need full history + tags so `git for-each-ref refs/tags/<v>`
         # below returns the tag annotation message body (the per-release
         # body the maintainer wrote when running `git tag -a -F`).
@@ -266,7 +274,7 @@ jobs:
           git fetch --tags --force origin
           echo "tag type for ${GITHUB_REF_NAME}: $(git cat-file -t ${GITHUB_REF_NAME} 2>&1 || echo missing)"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { path: artifacts, merge-multiple: true }
       - name: Build PGXN source archive
         run: make dist
@@ -329,7 +337,7 @@ jobs:
           fi
           echo "✓ Release body mentions ${TAG_VER}"
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
             artifacts/pgrdf-*.tar.gz

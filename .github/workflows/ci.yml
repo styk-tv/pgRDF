@@ -38,8 +38,8 @@ jobs:
   fmt:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch; toolchain input defaults to stable
         with: { components: rustfmt }
       - run: cargo fmt --all -- --check
 
@@ -54,8 +54,8 @@ jobs:
         # pg: ["15", "16", "17", "18", "19"]
         pg: ["18", "19"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch; toolchain input defaults to stable
         with: { components: clippy }
       # CI-only build cache (cargo registry + ./target + the cargo-pgrx
       # binary), keyed per PG major AND pgrx version. Placed before
@@ -67,7 +67,7 @@ jobs:
       # with "cargo-pgrx X is not compatible with the dependencies".
       # The release.yml build matrix is deliberately LEFT UNCACHED so the
       # attested release bytes always come from a clean-room compile.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: "pg${{ matrix.pg }}-pgrx${{ env.PGRX_VERSION }}"
           cache-on-failure: true
@@ -90,11 +90,11 @@ jobs:
         # pg: ["15", "16", "17", "18", "19"]
         pg: ["18", "19"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch; toolchain input defaults to stable
       # CI-only build cache (see the clippy job for rationale). Release
       # build matrix stays uncached.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: "pg${{ matrix.pg }}-pgrx${{ env.PGRX_VERSION }}"
           cache-on-failure: true
@@ -200,9 +200,9 @@ jobs:
     env:
       PGRDF_CONTAINER: pgrdf-pgrdf-postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build extension artifacts
         env:
           DOCKER_BUILDKIT: "1"
@@ -233,13 +233,20 @@ jobs:
             pgrdf-builder:pg18
           ls -la compose/extensions/lib compose/extensions/share/extension
       - name: Pre-pull postgres image (retry on transient Hub flakes)
+        env:
+          # Pinned by digest; the same pin as PG_BASE_IMAGE in
+          # oci-publish.yml. compose.yml names the image by tag (the tag
+          # follows PG_MAJOR), so the pinned image is tagged locally and
+          # `docker compose up` uses it without pulling.
+          PG_IMAGE: docker.io/library/postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         run: |
           set -euo pipefail
           # Docker Hub occasionally returns 5xx on anonymous pulls.
           # Retry up to 5× with a short backoff so a transient Hub
           # flake doesn't fail the whole job.
           for i in 1 2 3 4 5; do
-            if docker pull docker.io/library/postgres:18-trixie; then
+            if docker pull "${PG_IMAGE}"; then
+              docker tag "${PG_IMAGE}" docker.io/library/postgres:18-trixie
               exit 0
             fi
             echo "pull attempt $i failed; sleeping before retry"
@@ -270,13 +277,13 @@ jobs:
         env:
           PGRDF_RUNTIME: docker
         run: bash tests/regression/run.sh
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch; toolchain input defaults to stable
         # The w3c harness is orchestrated by the standalone
         # `pgrdf-oracle` binary (tests/oracle/ — issue #17); run.sh
         # cargo-builds it host-side. Small crate (spareval + oxrdf,
         # no pgrx), cached below.
       - name: Cache pgrdf-oracle build
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry

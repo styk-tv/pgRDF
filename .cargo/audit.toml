@@ -1,0 +1,18 @@
+# cargo-audit configuration (RustSec advisory database).
+#
+# CI runs `cargo audit` (.github/workflows/audit.yml) on every pull
+# request, on pushes to main and weekly. It fails on any vulnerability
+# advisory against Cargo.lock that is not listed below. Unmaintained,
+# unsound and yanked findings are reported as warnings and do not fail.
+#
+# Every entry names its issue. Remove the entry when the issue closes.
+
+[advisories]
+ignore = [
+    # quick-xml < 0.41: quadratic duplicate-attribute check (0194) and
+    # unbounded namespace allocation in NsReader (0195). Reached through
+    # reasonable 0.4.4, oxrdfxml 0.2.5 and sparesults 0.3.5; pgRDF's own
+    # code does not parse XML. Needs releases of those crates. #199
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]

@@ -23,22 +23,22 @@ jobs:
     runs-on: ubuntu-22.04
     if: false  # awaiting `pgrdf-w3c-sparql` binary (v0.4)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { submodules: recursive }
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch; toolchain input defaults to stable
       - uses: ./.github/actions/setup-pgrx
         with: { pg: "17" }
       - name: Run W3C SPARQL 1.1 test suite
         run: cargo run --release -p pgrdf-w3c-sparql -- tests/w3c-sparql/fixtures/sparql11/manifest.ttl
       - name: Upload report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: sparql11-report, path: target/w3c-sparql-report.json }
 
   shacl:
     runs-on: ubuntu-22.04
     if: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { submodules: recursive }
       - name: Run W3C SHACL test suite
         run: cargo run --release -p pgrdf-w3c-shacl -- tests/w3c-shacl/fixtures/core/manifest.ttl
@@ -47,6 +47,6 @@ jobs:
     runs-on: ubuntu-22.04
     if: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: LUBM-10 baseline (vs Jena TDB and Apache AGE)
         run: bash tests/perf/run-lubm.sh 10
