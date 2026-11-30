@@ -2503,6 +2503,35 @@ ex:CourseTaughtByOneProfessor a sh:NodeShape ;
         assert_eq!(pgrdf, native, "'pgrdf' must agree with 'native'");
     }
 
+    /// #193 — in a property shape's `sh:select`, `$PATH` stands for the
+    /// shape's `sh:path`. Left as written it is an ordinary variable that
+    /// matches every predicate of the focus node, so the `rdf:type` IRI of
+    /// `ex:valid` (whose only label is German) was flagged by `!isLiteral`:
+    /// a false positive. Only `ex:invalid` may be reported.
+    #[pg_test]
+    fn pgrdf_mode_substitutes_path_in_a_property_shape() {
+        let g: i64 = 8584;
+        load_one_graph(
+            g,
+            "@prefix sh: <http://www.w3.org/ns/shacl#> .
+             @prefix ex: <http://ex/> .
+             ex:S a sh:PropertyShape ; sh:targetClass ex:Country ; sh:path ex:germanLabel ;
+               sh:sparql [ a sh:SPARQLConstraint ; sh:select
+                 \"SELECT $this ?value WHERE { $this $PATH ?value . FILTER (!isLiteral(?value) || !langMatches(lang(?value), 'de')) }\" ] .
+             ex:valid a ex:Country ; ex:germanLabel \"Spanien\"@de .
+             ex:invalid a ex:Country ; ex:germanLabel \"Spain\"@en .",
+        );
+        let focus: std::collections::BTreeSet<String> = sparql_results(g, "pgrdf")
+            .into_iter()
+            .map(|(focus, _)| focus)
+            .collect();
+        assert_eq!(
+            focus,
+            std::collections::BTreeSet::from(["http://ex/invalid".to_string()]),
+            "'pgrdf' must report ex:invalid only; ex:valid is a false positive of an unsubstituted $PATH"
+        );
+    }
+
     /// `sh:deactivated true` turns the shape off for every focus node, in
     /// both modes.
     #[pg_test]
