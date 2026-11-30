@@ -5,12 +5,14 @@
 #   scripts/pgrx-test-watchdog.sh <pg-major> <cargo pgrx test arguments...>
 #
 # Once the tests start, a run in which no test finishes for
-# PGRX_WATCHDOG_STALL seconds (default 600; the whole suite takes about
-# three minutes) is treated as stuck:
+# PGRX_WATCHDOG_STALL seconds (default 300; the whole suite takes three to
+# four minutes on CI and its slowest test under 80 seconds) is treated as
+# stuck:
 #
 #   1. every backend of the test instance is printed with its wait event,
 #      the backends blocking it, and its transaction's age, followed by
-#      the locks that are waited for;
+#      the locks that are waited for; on Linux also each busy backend's
+#      kernel state, and for one that is running, three stack samples;
 #   2. the client backends are terminated, so that cargo finishes and
 #      prints its own report, which carries each failed test's error;
 #   3. if cargo is still running two minutes later it is stopped.
@@ -20,7 +22,7 @@ set -uo pipefail
 
 pg="$1"
 shift
-stall="${PGRX_WATCHDOG_STALL:-600}"
+stall="${PGRX_WATCHDOG_STALL:-300}"
 psql="${PSQL:-/usr/lib/postgresql/$pg/bin/psql}"
 log="$(mktemp)"
 
@@ -83,6 +85,24 @@ kernel_report() {
     echo "-- threads of test process $pid: tid comm state wchan"
     for t in /proc/"$pid"/task/*; do
       proc_line "${t##*/}" "$t"
+    done
+  done
+  # A backend that is running (state R) waits on nothing: what it computes
+  # is in its stack. Three samples, two seconds apart. The backends are not
+  # children of this script, so gdb attaches through sudo; CI runners have
+  # it without a password.
+  for pid in $pids; do
+    [ "$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null)" = R ] || continue
+    command -v gdb >/dev/null || sudo -n apt-get install -y -qq gdb >/dev/null 2>&1
+    if ! command -v gdb >/dev/null || ! sudo -n true 2>/dev/null; then
+      echo "-- no stack for $pid: gdb or sudo is not available"
+      continue
+    fi
+    for k in 1 2 3; do
+      echo "-- stack of backend $pid, sample $k"
+      sudo -n gdb -p "$pid" -batch -nx -ex 'set pagination off' -ex 'bt 50' 2>/dev/null \
+        | grep -E '^#' | cut -c1-220
+      sleep 2
     done
   done
 }
