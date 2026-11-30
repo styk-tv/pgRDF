@@ -29,6 +29,11 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   those reached through `owl:imports`, are now written as `PREFIX` lines in
   front of its `sh:select`. Before, every such query failed with
   `Prefix not found`.
+- **SHACL-SPARQL: `$PATH` is substituted in property shapes** (#193). In a
+  property shape's `sh:select`, `$PATH` now becomes the shape's `sh:path`,
+  written as a SPARQL property path. Left as written, it was a variable that
+  matched every predicate of the focus node, so valid data could be reported
+  (for example an `rdf:type` IRI failing an `isLiteral` test).
 - **SPARQL: `langMatches` in `FILTER`** (#194), with RFC 4647 basic filtering:
   `"*"` matches any language-tagged literal; any other range matches a tag that
   equals it or starts with it followed by `-`, ignoring case. It was refused

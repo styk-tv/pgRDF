@@ -138,11 +138,18 @@ pub fn run_pgrdf_sparql(data_graph_id: i64, shapes_graph_id: i64) -> Value {
                 .flat_map(|pm| pm.iter())
                 .map(|(alias, iri)| (alias.as_str(), iri.as_str())),
         );
+        // SHACL §5.3.2: in a property shape, `$PATH` stands for the shape's
+        // `sh:path`. Left as written it is a variable that matches every
+        // predicate of the focus node (#193).
+        let select = match shape.path() {
+            Some(path) => sparql.select().replace("$PATH", &sparql_path(path)),
+            None => sparql.select().to_string(),
+        };
         for focus_iri in &focus_iris {
             // The prologue goes in front AFTER substitution: substitute_this
             // injects the pre-binding after the first `WHERE`, and a
             // namespace IRI in the prologue may contain that word.
-            let substituted = format!("{prologue}{}", substitute_this(sparql.select(), focus_iri));
+            let substituted = format!("{prologue}{}", substitute_this(&select, focus_iri));
             for row in call_pgrdf_sparql_spi(&substituted) {
                 violations.push(build_violation(shape, sparql, focus_iri, &row));
             }
@@ -276,6 +283,25 @@ pub fn resolve_focus_nodes(targets: &[IRTarget], data_graph_id: i64) -> Vec<Stri
     focus.sort();
     focus.dedup();
     focus
+}
+
+/// SHACL §5.3.2 — a SHACL property path written as a SPARQL 1.1 property
+/// path, for `$PATH`. Every IRI is written in full, so the result needs no
+/// prefix, and every compound is parenthesised, so it can stand anywhere a
+/// path can.
+pub fn sparql_path(path: &SHACLPath) -> String {
+    fn join(paths: &[SHACLPath], sep: &str) -> String {
+        paths.iter().map(sparql_path).collect::<Vec<_>>().join(sep)
+    }
+    match path {
+        SHACLPath::Predicate { pred } => format!("<{}>", pred.as_str()),
+        SHACLPath::Alternative { paths } => format!("({})", join(paths, "|")),
+        SHACLPath::Sequence { paths } => format!("({})", join(paths, "/")),
+        SHACLPath::Inverse { path } => format!("^({})", sparql_path(path)),
+        SHACLPath::ZeroOrMore { path } => format!("({})*", sparql_path(path)),
+        SHACLPath::OneOrMore { path } => format!("({})+", sparql_path(path)),
+        SHACLPath::ZeroOrOne { path } => format!("({})?", sparql_path(path)),
+    }
 }
 
 /// SHACL §5.2.1 — the `PREFIX` declarations a SPARQL-based constraint
@@ -556,6 +582,42 @@ mod th11_walk_schema_unit_tests {
             extracted.is_empty(),
             "empty IRSchema must yield zero (shape, sparql) pairs; got {} pair(s)",
             extracted.len()
+        );
+    }
+}
+
+#[cfg(test)]
+mod sparql_path_unit_tests {
+    use super::sparql_path;
+    use rudof_rdf::rdf_core::SHACLPath;
+
+    fn p(iri: &str) -> SHACLPath {
+        SHACLPath::iri(oxrdf::NamedNode::new_unchecked(iri).into())
+    }
+
+    #[test]
+    fn a_predicate_is_a_full_iri() {
+        assert_eq!(sparql_path(&p("http://ex/p")), "<http://ex/p>");
+    }
+
+    #[test]
+    fn compound_paths_are_parenthesised() {
+        let path = SHACLPath::Sequence {
+            paths: vec![
+                SHACLPath::Inverse {
+                    path: Box::new(p("http://ex/a")),
+                },
+                SHACLPath::Alternative {
+                    paths: vec![p("http://ex/b"), p("http://ex/c")],
+                },
+                SHACLPath::ZeroOrMore {
+                    path: Box::new(p("http://ex/d")),
+                },
+            ],
+        };
+        assert_eq!(
+            sparql_path(&path),
+            "(^(<http://ex/a>)/(<http://ex/b>|<http://ex/c>)/(<http://ex/d>)*)"
         );
     }
 }
