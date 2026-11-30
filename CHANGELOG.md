@@ -58,6 +58,22 @@ only the version.
   upgrade, dump, loader and counts gates on 19 as on 18. For the Compose
   development setup, `PG_MAJOR=19` selects the 19 runtime, with a data volume
   of its own. Release files remain PostgreSQL 18.
+- **A stuck test fails CI in minutes.** `scripts/pgrx-test-watchdog.sh` runs
+  the pgrx tests. When no test finishes for five minutes, it prints the test
+  instance's wait state, the kernel state and stack samples of a backend that
+  is running. It then ends the backends so cargo reports each failure. The
+  test job also has a 45-minute limit.
+
+### Known issue
+
+- **A whole-graph read can fail to finish when the dictionary's statistics say
+  it is empty** (#186). This affects `export_graph`, `graph_digest`,
+  `structural_digest` and the manifest, and has been so since 0.6.41. When the
+  dictionary was last analysed while near-empty, PostgreSQL can plan the read
+  as a cross product of the dictionary with itself. That can happen in the
+  transaction that loaded the graph, or before autovacuum analyses the
+  dictionary again after a large load. Running `ANALYZE
+  pgrdf._pgrdf_dictionary` after a large load avoids it.
 
 ### Upgrading
 
