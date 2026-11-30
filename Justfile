@@ -80,12 +80,12 @@ test-w3c:
     PGRDF_RUNTIME={{RUN}} bash tests/w3c-sparql/run.sh
 
 # W3C SHACL conformance harness against the compose Postgres on
-# podman (v0.5-FUTURE §6). Vendored W3C SHACL Core fixtures +
-# hand-derived expected {conforms,violations}. The Core suite is the
-# v0.5 full-pass gate (§6.1 #1). `--sparql` runs the 'sparql'
-# evaluation-engine sub-run and asserts the ERRATA.v0.5 E-012
-# known-state (Core-violation parity with 'native'; SHACL-SPARQL
-# constraint components are an upstream gap).
+# podman (v0.5-FUTURE §6). All 98 W3C SHACL Core tests, vendored, each
+# graded on its W3C sh:conforms verdict ({conforms} in expected.json).
+# `--pgrdf` grades the SHACL-SPARQL fixtures through pgRDF's own
+# sh:sparql handler; `--sparql` runs them through the upstream engine
+# and checks only that conforms is a Boolean (ERRATA.v0.6 E-014).
+# Details: tests/w3c-shacl/README.md.
 test-shacl-manifest *ARGS:
     PGRDF_RUNTIME={{RUN}} bash tests/w3c-shacl/run.sh {{ARGS}}
 

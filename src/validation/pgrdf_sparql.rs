@@ -131,8 +131,25 @@ pub fn run_pgrdf_sparql(data_graph_id: i64, shapes_graph_id: i64) -> Value {
     let mut violations: Vec<Value> = Vec::new();
     for (shape, sparql) in extracted.iter() {
         let focus_iris = resolve_focus_nodes(shape.targets(), data_graph_id);
+        let prologue = prefix_prologue(
+            sparql
+                .prefixes()
+                .into_iter()
+                .flat_map(|pm| pm.iter())
+                .map(|(alias, iri)| (alias.as_str(), iri.as_str())),
+        );
+        // SHACL §5.3.2: in a property shape, `$PATH` stands for the shape's
+        // `sh:path`. Left as written it is a variable that matches every
+        // predicate of the focus node (#193).
+        let select = match shape.path() {
+            Some(path) => sparql.select().replace("$PATH", &sparql_path(path)),
+            None => sparql.select().to_string(),
+        };
         for focus_iri in &focus_iris {
-            let substituted = substitute_this(sparql.select(), focus_iri);
+            // The prologue goes in front AFTER substitution: substitute_this
+            // injects the pre-binding after the first `WHERE`, and a
+            // namespace IRI in the prologue may contain that word.
+            let substituted = format!("{prologue}{}", substitute_this(&select, focus_iri));
             for row in call_pgrdf_sparql_spi(&substituted) {
                 violations.push(build_violation(shape, sparql, focus_iri, &row));
             }
@@ -266,6 +283,43 @@ pub fn resolve_focus_nodes(targets: &[IRTarget], data_graph_id: i64) -> Vec<Stri
     focus.sort();
     focus.dedup();
     focus
+}
+
+/// SHACL §5.3.2 — a SHACL property path written as a SPARQL 1.1 property
+/// path, for `$PATH`. Every IRI is written in full, so the result needs no
+/// prefix, and every compound is parenthesised, so it can stand anywhere a
+/// path can.
+pub fn sparql_path(path: &SHACLPath) -> String {
+    fn join(paths: &[SHACLPath], sep: &str) -> String {
+        paths.iter().map(sparql_path).collect::<Vec<_>>().join(sep)
+    }
+    match path {
+        SHACLPath::Predicate { pred } => format!("<{}>", pred.as_str()),
+        SHACLPath::Alternative { paths } => format!("({})", join(paths, "|")),
+        SHACLPath::Sequence { paths } => format!("({})", join(paths, "/")),
+        SHACLPath::Inverse { path } => format!("^({})", sparql_path(path)),
+        SHACLPath::ZeroOrMore { path } => format!("({})*", sparql_path(path)),
+        SHACLPath::OneOrMore { path } => format!("({})+", sparql_path(path)),
+        SHACLPath::ZeroOrOne { path } => format!("({})?", sparql_path(path)),
+    }
+}
+
+/// SHACL §5.2.1 — the `PREFIX` declarations a SPARQL-based constraint
+/// receives through `sh:prefixes`, one line per `(prefix, namespace)`
+/// pair. The shacl crate already collects the pairs into
+/// `BasicSparql::prefixes()`, following `sh:declare` and the
+/// `owl:imports` of the declaring nodes. Before #190 they were dropped,
+/// and every query that used one failed with `Prefix not found`.
+pub fn prefix_prologue<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+    let mut out = String::new();
+    for (prefix, namespace) in pairs {
+        out.push_str("PREFIX ");
+        out.push_str(prefix);
+        out.push_str(": <");
+        out.push_str(namespace);
+        out.push_str(">\n");
+    }
+    out
 }
 
 /// TH-9 — Rewrite a `$this`-bearing SHACL-SPARQL constraint into a
@@ -474,10 +528,15 @@ fn build_violation(shape: &IRShape, sparql: &BasicSparql, focus_iri: &str, row: 
         Object::BlankNode(label) => Value::String(format!("_:{label}")),
         _ => Value::Null,
     };
-    let result_path = match shape.path() {
-        Some(SHACLPath::Predicate { pred }) => Value::String(pred.as_str().to_string()),
-        Some(other) => Value::String(format!("{other}")),
-        None => Value::Null,
+    // SHACL §5.3.1: a `?path` the solution binds is the result path;
+    // otherwise the owning shape's path, if it has one (property shape).
+    // Ignoring the binding made this half disagree with the shacl crate's
+    // on every node-shape query that projects `?path` (#168).
+    let result_path = match (row.get("path"), shape.path()) {
+        (Some(Value::String(p)), _) => Value::String(p.clone()),
+        (_, Some(SHACLPath::Predicate { pred })) => Value::String(pred.as_str().to_string()),
+        (_, Some(other)) => Value::String(format!("{other}")),
+        (_, None) => Value::Null,
     };
     let result_message = sparql
         .message()
@@ -528,6 +587,82 @@ mod th11_walk_schema_unit_tests {
             extracted.is_empty(),
             "empty IRSchema must yield zero (shape, sparql) pairs; got {} pair(s)",
             extracted.len()
+        );
+    }
+}
+
+#[cfg(test)]
+mod sparql_path_unit_tests {
+    use super::sparql_path;
+    use rudof_rdf::rdf_core::SHACLPath;
+
+    fn p(iri: &str) -> SHACLPath {
+        SHACLPath::iri(oxrdf::NamedNode::new_unchecked(iri).into())
+    }
+
+    #[test]
+    fn a_predicate_is_a_full_iri() {
+        assert_eq!(sparql_path(&p("http://ex/p")), "<http://ex/p>");
+    }
+
+    #[test]
+    fn compound_paths_are_parenthesised() {
+        let path = SHACLPath::Sequence {
+            paths: vec![
+                SHACLPath::Inverse {
+                    path: Box::new(p("http://ex/a")),
+                },
+                SHACLPath::Alternative {
+                    paths: vec![p("http://ex/b"), p("http://ex/c")],
+                },
+                SHACLPath::ZeroOrMore {
+                    path: Box::new(p("http://ex/d")),
+                },
+            ],
+        };
+        assert_eq!(
+            sparql_path(&path),
+            "(^(<http://ex/a>)/(<http://ex/b>|<http://ex/c>)/(<http://ex/d>)*)"
+        );
+    }
+}
+
+#[cfg(test)]
+mod prefix_prologue_unit_tests {
+    use super::{prefix_prologue, substitute_this};
+
+    #[test]
+    fn no_prefixes_yield_an_empty_prologue() {
+        assert_eq!(prefix_prologue(std::iter::empty()), "");
+    }
+
+    #[test]
+    fn each_pair_becomes_one_prefix_line_in_order() {
+        let got = prefix_prologue([
+            ("ex", "http://example.org/ns#"),
+            ("test", "http://test.com/ns#"),
+        ]);
+        assert_eq!(
+            got,
+            "PREFIX ex: <http://example.org/ns#>\nPREFIX test: <http://test.com/ns#>\n"
+        );
+    }
+
+    /// The prologue is prepended after substitution, so a namespace that
+    /// contains "where" cannot attract the `$this` pre-binding.
+    #[test]
+    fn a_namespace_containing_where_does_not_move_the_prebinding() {
+        let prologue = prefix_prologue([("w", "http://example.org/somewhere#")]);
+        let query = format!(
+            "{prologue}{}",
+            substitute_this(
+                "SELECT $this WHERE { $this w:p ?o }",
+                "http://example.org/x"
+            )
+        );
+        assert!(
+            query.starts_with("PREFIX w: <http://example.org/somewhere#>\nSELECT ?_pgrdf_this WHERE { VALUES ?_pgrdf_this { <http://example.org/x> }"),
+            "pre-binding must follow the query's own WHERE; got: {query}"
         );
     }
 }

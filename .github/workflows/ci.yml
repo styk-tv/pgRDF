@@ -285,12 +285,13 @@ jobs:
       - name: Run W3C-shape SPARQL harness (golden + differential oracle)
         env:
           PGRDF_RUNTIME: docker
-        # 53 hand-authored W3C-shape fixtures covering W3C SPARQL 1.1
+        # 55 hand-authored W3C-shape fixtures covering W3C SPARQL 1.1
         # SELECT / ASK / GRAPH / UPDATE / CONSTRUCT / DESCRIBE /
         # property-path / type-aware-ORDER-BY patterns + the Phase G
         # surface (48-51: RDFS/OWL-RL reasoning-profile-sensitive
         # queries, TriG- and N-Quads-loaded GRAPH-scoped queries) +
-        # expression/aggregate fixtures (52-53). Golden gate PLUS the
+        # expression/aggregate fixtures (52-53) + langMatches (54-55,
+        # #194). Golden gate PLUS the
         # #17 differential oracle: eligible fixtures are additionally
         # evaluated with spareval and diffed under canonicalization +
         # bnode isomorphism; an eligible divergence fails the job
@@ -304,8 +305,11 @@ jobs:
         # v0.5-FUTURE §6 — a vendored, hermetic subset of the W3C
         # data-shapes-test-suite SHACL Core tests (checked in, never
         # fetched at test time). REAL gate (no continue-on-error /
-        # if:false): the Core suite is a genuine full-pass (25/25)
-        # on the W3C sh:conforms invariant, no exclusion. (The
+        # if:false): every vendored Core fixture must match its W3C
+        # sh:conforms verdict, no exclusion. All 98 of the suite's
+        # Core tests are vendored (#187); the eight whose data and
+        # shapes are separate files run in the harness's two-file
+        # form. (The
         # earlier "prop-nodeKind-001 excluded for an upstream
         # sh:nodeKind bug" claim was a G3 unverified assumption — the
         # fixture had been committed straight into fixtures/excluded/
@@ -340,6 +344,33 @@ jobs:
         # pgRDF-native is demonstrably more correct than rudof's
         # SparqlEngine on the W3C suite as of shacl 0.3.2.
         run: bash tests/w3c-shacl/run.sh --pgrdf
+      - name: Run W3C SHACL Core gate in 'pgrdf' mode
+        # The same 98 Core fixtures as the native gate, through 'pgrdf'
+        # mode, graded on the same W3C sh:conforms. Measured 98/98 before
+        # it became a gate (CI run 46380003066, --measure).
+        timeout-minutes: 20
+        env:
+          PGRDF_RUNTIME: docker
+        run: bash tests/w3c-shacl/run.sh --pgrdf --core
+      - name: Run W3C SHACL Core gate in 'sparql' mode
+        # The same, through 'sparql' mode with the strict default. Measured
+        # 98/98 before it became a gate (CI run 46380003066).
+        timeout-minutes: 20
+        env:
+          PGRDF_RUNTIME: docker
+        run: bash tests/w3c-shacl/run.sh --sparql --core
+      - name: Measure W3C SHACL-SPARQL pending tests (not gated)
+        # A pending test is unproven by definition; a query that never
+        # finishes must not hold the job.
+        timeout-minutes: 10
+        env:
+          PGRDF_RUNTIME: docker
+        # The W3C SHACL-SPARQL tests vendored but not yet gated
+        # (fixtures/sparql-pending/, #189), measured on every run
+        # through the same 'pgrdf' mode. run.sh --pending prints each
+        # result and always exits 0; it names any pending test that
+        # now passes, to be moved into fixtures/sparql/ and gated.
+        run: bash tests/w3c-shacl/run.sh --pgrdf --pending
       - name: Run LUBM-shape correctness gate
         env:
           PGRDF_RUNTIME: docker

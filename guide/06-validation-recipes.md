@@ -19,20 +19,19 @@ like any other data.
 | Mode | Evaluates | Use when |
 |---|---|---|
 | `'native'` (default) | SHACL Core: `sh:minCount`, `sh:maxCount`, `sh:datatype`, `sh:class`, `sh:nodeKind`, `sh:pattern`, `sh:in`, `sh:hasValue`, string, range, logical and property-pair constraints | Your shapes use only Core constraints. |
-| `'pgrdf'` | SHACL Core **and** SHACL-SPARQL: `sh:sparql` with `sh:select` on node shapes | Your shapes contain a SPARQL-based constraint. |
-| `'sparql'` | An alternative engine that evaluates few constraints; under strict mode it refuses most shapes | Not recommended. |
+| `'pgrdf'` | SHACL Core **and** SHACL-SPARQL: `sh:sparql` with `sh:select` on node and property shapes | Your shapes contain a SPARQL-based constraint. |
+| `'sparql'` | SHACL Core through the shacl crate's SPARQL-based engine. All 98 W3C SHACL Core tests pass in it, as in the other two modes. | A second engine's verdict on Core shapes. For SPARQL-based constraints use `'pgrdf'`. |
 
 An unknown mode is refused with `22023`.
 
 **Conformance, stated exactly.** The W3C SHACL test suite has 98 Core
-tests. 56 of them are vendored into pgRDF's repository and run on every
-change, and all 56 pass in `'native'` mode. A pass means `validate`
-returns the same `sh:conforms` verdict as the test expects, which the
-W3C suite calls *partial compliance*. Full compliance, a validation
-report that matches the expected one result for result, is not graded.
-55 of the 56 tests expect `conforms: false`, so a pass shows that the
-verdict agrees, not that every expected result was reported. The other
-42 Core tests are not part of that gate.
+tests. All 98 are vendored into pgRDF's repository and run in CI, and
+all 98 pass in each of the three modes. A pass means `validate` returns the
+same `sh:conforms` verdict as the test expects, which the W3C suite
+calls *partial compliance*. Full compliance, a validation report that
+matches the expected one result for result, is not graded. 94 of the
+98 tests expect `conforms: false`, so a pass shows that the verdict
+agrees, not that every expected result was reported.
 `pgrdf.shacl_capability()` lists, feature by feature, what `validate`
 enforces.
 
@@ -212,12 +211,13 @@ and `sourceConstraintComponent` `sh:SPARQLConstraintComponent`.
 > any other graph would count as a duplicate. Core constraints are not
 > affected.
 
-> **Put SPARQL constraints on node shapes.** `sh:sparql` placed
-> inside a property shape (`sh:property [ … sh:sparql … ]`), and
-> custom constraint components built on SPARQL validators, are
-> currently not evaluated. Validation reports `conforms: true` without
-> checking them. Attach SPARQL constraints directly to a
-> `sh:NodeShape`, as above.
+> **SPARQL-based constraint components are not evaluated.** A custom
+> component declared with `sh:ConstraintComponent` and a SPARQL
+> validator (`sh:validator`, `sh:nodeValidator`, `sh:propertyValidator`)
+> is skipped, and the report says `conforms: true` without checking it
+> (#191). Write such checks as `sh:sparql` constraints instead. Those
+> are evaluated on node shapes and on property shapes, where `$PATH`
+> stands for the shape's `sh:path`.
 
 The query inside `sh:select` runs on the same SPARQL engine as
 `pgrdf.sparql()`, so the same [supported features](03-querying.md#not-supported)
@@ -239,9 +239,12 @@ that means nothing:
   as a clean validation. Re-run with strict => false to accept a vacuous pass.
   ```
 
-- **Shapes that use a constraint the chosen mode can't evaluate** (for
-  example `sh:sparql` under `'sparql'`) are refused, and the message
-  names the mode that would work.
+- **Shapes that use a constraint the chosen mode is known not to
+  evaluate** are refused, and the message names the mode that would
+  work. Since 0.6.35 no Core or `sh:sparql` constraint is in that
+  position: every mode evaluates them. The exception is SPARQL-based
+  constraint components, which are not evaluated and not refused
+  either (#191).
 
 Strict mode does not catch one case (#174). The default mode,
 `'native'`, evaluates `sh:sparql` in memory over the data graph alone,

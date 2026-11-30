@@ -107,7 +107,7 @@ $$);
 | Logic | `&&` `\|\|` `!` | — |
 | Term tests | `isIRI`, `isLiteral`, `isBlank`, `BOUND` | — |
 | Arithmetic | `+` `-` `*` `/`, `ABS`, `ROUND` | `+` `-` `*` `/`, `ABS`, `ROUND`, `CEIL`, `FLOOR` |
-| Terms | `STR`, `LANG`, `DATATYPE` | `STR`, `LANG`, `DATATYPE` |
+| Terms | `STR`, `LANG`, `langMatches`, `DATATYPE` | `STR`, `LANG`, `DATATYPE` |
 | Strings | `STRLEN`, `UCASE`, `LCASE`, `CONTAINS`, `STRSTARTS`, `STRENDS`, `REGEX` (with `"i"`) | `STRLEN`, `UCASE`, `LCASE`, `CONCAT` |
 | Conditional | — | `IF` |
 

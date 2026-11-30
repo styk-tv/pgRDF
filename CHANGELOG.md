@@ -6,6 +6,77 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ## [Unreleased]
 
+## [0.6.44] — 2026-11-30
+
+The W3C SHACL test suites now run in full:
+- **SHACL Core:** all 98 tests are gated in every validation mode.
+- **SHACL-SPARQL:** all 23 tests are in the repository. 10 are gated, and the
+  other 13 are measured on every CI run, each tied to an open issue.
+
+That measurement led to four fixes in SHACL-SPARQL and SPARQL. The SQL surface is
+unchanged: the upgrade from 0.6.43 changes only the version.
+
+### Added
+
+- **W3C SHACL Core: all 98 tests are vendored and pass** (was 56), graded on
+  the `sh:conforms` verdict, as before (#187). The 34 added single-file tests
+  use the existing split. Seven tests that name separate data and shapes files
+  run in a new two-file form of `tests/w3c-shacl/run.sh`: both files
+  unmodified, two graphs, `validate(data, shapes)`. `complex/shacl-shacl` names
+  one separate file as both graphs and runs in the one-graph form.
+- **W3C SHACL Core is gated in all three modes**, not only `'native'`: the
+  same 98 tests run through `'pgrdf'` and `'sparql'` mode on every CI run, and
+  all 98 pass in each. This was measured before it became a gate.
+- **W3C SHACL-SPARQL: all 23 tests vendored; 10 gated, 13 measured** (#189).
+  The 13 sit in `tests/w3c-shacl/fixtures/sparql-pending/`, and every CI run
+  measures them with `run.sh --pgrdf --pending` without gating on them. Tests
+  that expect `sht:Failure` pass only when `validate` refuses the shapes graph.
+  The fixes below for #190 and #194 moved 5 tests into the gated set. Gaps still
+  open: SPARQL-based constraint components ignored, so `validate` reports
+  `conforms: true` (#191); the pre-binding rules not enforced (#192);
+  `$shapesGraph` and `$currentShape` not bound (#193); a group with no
+  triple pattern refused as `empty BGP` (#195); and the `$this` pre-binding
+  refused next to a `UNION` (#196).
+- **SHACL-SPARQL: `sh:prefixes` is applied in `'pgrdf'` mode** (#190). The
+  prefixes a constraint declares through `sh:prefixes` / `sh:declare`, including
+  those reached through `owl:imports`, are now written as `PREFIX` lines in
+  front of its `sh:select`. Before, every such query failed with
+  `Prefix not found`.
+- **SHACL-SPARQL: `$PATH` is substituted in property shapes** (#193). In a
+  property shape's `sh:select`, `$PATH` now becomes the shape's `sh:path`,
+  written as a SPARQL property path. Left as written, it was a variable that
+  matched every predicate of the focus node, so valid data could be reported
+  (for example an `rdf:type` IRI failing an `isLiteral` test).
+- **SPARQL: `langMatches` in `FILTER`** (#194), with RFC 4647 basic filtering:
+  `"*"` matches any language-tagged literal; any other range matches a tag that
+  equals it or starts with it followed by `-`, ignoring case. It was refused
+  as not translatable. New W3C-shape fixtures 54 and 55, both checked against
+  the reference SPARQL engine.
+
+### Fixed
+
+- **`'pgrdf'` mode no longer reports each `sh:sparql` violation twice** (#168).
+  - pgRDF's own SHACL-SPARQL evaluator now takes the result path from the
+    `?path` binding, as SHACL §5.3.1 says.
+  - The merge with the shacl crate's results now recognises a literal written
+    in two forms (`"Spain"@en` and `Spain`) as one value.
+  - The W3C tests `node/sparql-001` to `-003` and `property/sparql-001`
+    reported twice the expected number of results.
+- **guide/06 described validation modes that have changed since 0.6.35.**
+  - It said `sh:sparql` in a property shape is not evaluated. A test now shows
+    it is, in `'native'` and `'pgrdf'` mode.
+  - It said `'sparql'` mode evaluates few constraints and refuses most shapes.
+    All 98 W3C Core tests pass in it.
+  - It gave `sh:sparql` as an example of a constraint refused under `'sparql'`.
+    Nothing is refused there today.
+
+  The one limitation that remains, SPARQL-based constraint components, is now
+  the one the guide names (#191).
+- The `META.json` description, which PGXN shows, said "W3C-conformant SHACL
+  Core validator (25/25)". It now states what is measured: all 98 Core tests
+  pass on the `sh:conforms` verdict. Stale counts in the W3C harness READMEs,
+  the CI step comment and the `Justfile` are corrected.
+
 ## [0.6.43] — 2026-11-29
 
 pgRDF builds on pgrx 0.20.1. PostgreSQL 19 builds and passes CI beside 18, and
