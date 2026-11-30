@@ -1,0 +1,3 @@
+PREFIX dc: <http://purl.org/dc/terms/>
+SELECT ?t
+WHERE { ?s dc:title ?t . FILTER (langMatches(lang(?t), "*")) }

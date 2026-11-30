@@ -1,0 +1,11 @@
+@prefix ex:   <http://example.com/> .
+@prefix dc:   <http://purl.org/dc/terms/> .
+
+# Titles whose language tags exercise RFC 4647 basic filtering.
+ex:a dc:title "Colour"@en-GB .
+ex:b dc:title "Color"@en-US .
+ex:c dc:title "Farbe"@de .
+ex:d dc:title "Couleur"@fr .
+ex:e dc:title "Untagged" .
+ex:g dc:title "Kolor"@eng .
+ex:h dc:title "Colour"@en .
