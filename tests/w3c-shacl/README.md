@@ -172,35 +172,38 @@ only on the fixtures present in the directory.
 ### SHACL-SPARQL: gated and pending
 
 The W3C suite has 23 SHACL-SPARQL tests, all vendored (#189), in the
-same three-file layout. **5 are gated** in `fixtures/sparql/`. The
-other **18 are pending** in `fixtures/sparql-pending/`: CI measures them
+same three-file layout. **10 are gated** in `fixtures/sparql/`. The
+other **13 are pending** in `fixtures/sparql-pending/`: CI measures them
 on every run with `--pgrdf --pending` but does not gate on them. When
 a pending test passes, it moves to `fixtures/sparql/` and is gated from
 then on. Every pending test fails on an engine gap tracked in its own
 issue.
 
-Measured in `'pgrdf'` mode on CI run 46361950521:
+Measured in `'pgrdf'` mode on CI run 46372076410, after `sh:prefixes`
+(#190) and `langMatches` (#194):
 
 | W3C test | W3C expects | pgRDF | Set | Gap |
 |---|---|---|---|---|
-| `node/sparql-001` | `conforms false` | `conforms false` | gated | |
+| `node/prefixes-001`, `pre-binding/pre-binding-005` | `conforms false` | `conforms false`, same result count as W3C | gated | |
+| `node/sparql-001`, `-002`, `-003` | `conforms false` | `conforms false`, each result reported twice | gated | #168 |
+| `property/sparql-001` | `conforms false` | `conforms false`, but 4 results for 1: `$PATH` is not substituted and matches every predicate | gated | #193 |
 | `pre-binding/unsupported-sparql-003` | `sht:Failure` | refused: `SERVICE` is unsupported | gated | |
-| `pre-binding/unsupported-sparql-002` | `sht:Failure` | refused, incidentally: `empty BGP` | gated | #192 |
+| `pre-binding/unsupported-sparql-002` | `sht:Failure` | refused, incidentally: `empty BGP` | gated | #192, #195 |
 | `pre-binding/unsupported-sparql-005` | `sht:Failure` | refused, incidentally: parse error after `$this` is substituted | gated | #192 |
-| `pre-binding/pre-binding-006` | `sht:Failure` | refused, incidentally: `Prefix not found` | gated | #190, #192 |
+| `pre-binding/pre-binding-006` | `sht:Failure` | refused, incidentally: `empty BGP` | gated | #192, #195 |
 | `component/` (4 tests) | `conforms false` | `conforms true`, no results | pending | #191 |
 | `pre-binding/unsupported-sparql-006` | `sht:Failure` | `conforms true` | pending | #191 |
 | `pre-binding/unsupported-sparql-001`, `-004` | `sht:Failure` | evaluated (`MINUS`, nested `SELECT`), `conforms true` | pending | #192 |
-| `node/prefixes-001`, `pre-binding/pre-binding-001` to `-005`, `-007` | `conforms false` | error: `Prefix not found` | pending | #190 |
-| `node/sparql-002`, `-003` | `conforms false` | error: `Prefix not found` | pending | #190, then #194 |
-| `pre-binding/shapesGraph-001` | `conforms false` | error: `Prefix not found` | pending | #190, then #193 |
-| `property/sparql-001` | `conforms false` | error: `langMatches` not translatable | pending | #194, #193 |
+| `pre-binding/pre-binding-001`, `-003`, `-004`, `-007` | `conforms false` | error: `empty BGP` | pending | #195 (`-007` then #196) |
+| `pre-binding/pre-binding-002` | `conforms false` | error: the `$this` pre-binding next to a `UNION` is refused (#114) | pending | #196 |
+| `pre-binding/shapesGraph-001` | `conforms false` | `conforms true`: `$shapesGraph` is unbound | pending | #193 |
 
-A gated refusal marked *incidentally* passes on the W3C criterion: the
-validator reports a failure. The error it gives, though, is not the
-rule the test is about. The gate is kept on purpose: a change that
-removes the incidental cause turns it red, unless the real rule (#192)
-is checked by then.
+A result marked *incidentally* passes on the W3C criterion. For a
+refusal, the validator does report a failure, but the error it gives
+is not the rule the test is about. For `property/sparql-001`, the
+verdict is right but the results are not. These tests stay gated on
+purpose: a change that removes the incidental cause turns them red,
+unless the real fix is in by then.
 
 Seven of the 23 expect `mf:result sht:Failure`: the validator must
 refuse the shapes graph, for example a `sh:select` that uses `MINUS`
