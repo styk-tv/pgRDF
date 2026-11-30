@@ -14,6 +14,9 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   run in a new two-file form of `tests/w3c-shacl/run.sh`: both files
   unmodified, two graphs, `validate(data, shapes)`. `complex/shacl-shacl` names
   one separate file as both graphs and runs in the one-graph form.
+- **W3C SHACL Core is gated in all three modes**, not only `'native'`: the
+  same 98 tests run through `'pgrdf'` and `'sparql'` mode on every CI run, and
+  all 98 pass in each. This was measured before it became a gate.
 - **W3C SHACL-SPARQL: all 23 tests vendored; 10 gated, 13 measured** (#189).
   The 13 sit in `tests/w3c-shacl/fixtures/sparql-pending/`, and every CI run
   measures them with `run.sh --pgrdf --pending` without gating on them. Tests

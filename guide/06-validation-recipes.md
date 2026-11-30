@@ -26,7 +26,7 @@ An unknown mode is refused with `22023`.
 
 **Conformance, stated exactly.** The W3C SHACL test suite has 98 Core
 tests. All 98 are vendored into pgRDF's repository and run in CI, and
-all 98 pass in `'native'` mode. A pass means `validate` returns the
+all 98 pass in each of the three modes. A pass means `validate` returns the
 same `sh:conforms` verdict as the test expects, which the W3C suite
 calls *partial compliance*. Full compliance, a validation report that
 matches the expected one result for result, is not graded. 94 of the

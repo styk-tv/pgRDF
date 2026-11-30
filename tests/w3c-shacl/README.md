@@ -63,7 +63,8 @@ its W3C path: `node/and-001.ttl` → `node-and-001`,
 `validation-reports/shared.ttl` → `report-shared`.
 
 **Status:** all **98** W3C SHACL **Core** tests are vendored in
-`fixtures/core/` and gated in `native` mode, and all 98 pass.
+`fixtures/core/` and gated in all three modes (`'native'`, `'pgrdf'`,
+`'sparql'`), and all 98 pass in each.
 A pass means pgRDF returns the same `sh:conforms` boolean as the
 test's W3C `mf:result` — what the W3C suite calls *partial
 compliance*. *Full compliance* (a validation report isomorphic to
@@ -148,8 +149,11 @@ restored; the verdicts did not change.
 | `just test-shacl-manifest` | `pgrdf.validate(g,g)` — `'native'` | `fixtures/core/` | **hard gate** — every vendored Core fixture matches its W3C `sh:conforms` |
 | `just test-shacl-manifest --pgrdf` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/sparql/` | **hard gate** — SHACL-SPARQL through the pgRDF-native handler, matched against `expected.json` |
 | `just test-shacl-manifest --sparql` | `pgrdf.validate(g,g,'sparql',false)` | `fixtures/sparql/` | contract only — `conforms` is a real Boolean |
-| `just test-shacl-manifest --pgrdf --core --measure` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/core/` | **none** — the Core suite in `'pgrdf'` mode, graded on `sh:conforms`; exits 0 and names the failures |
-| `just test-shacl-manifest --sparql --core --measure` | `pgrdf.validate(g,g,'sparql')` | `fixtures/core/` | **none** — the same in `'sparql'` mode (strict default) |
+| `just test-shacl-manifest --pgrdf --core` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/core/` | **hard gate**: the Core suite in `'pgrdf'` mode, graded on `sh:conforms` |
+| `just test-shacl-manifest --sparql --core` | `pgrdf.validate(g,g,'sparql')` | `fixtures/core/` | **hard gate**: the same in `'sparql'` mode (strict default) |
+
+`--measure` added to any of these prints every result, exits 0 and
+names the failing fixtures: a measurement before a gate.
 | `just test-shacl-manifest --pgrdf --pending` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/sparql-pending/` | **none** — every result is printed, the run exits 0, and a pending test that passes is named |
 
 `--pgrdf` is the SHACL-SPARQL conformance gate: the fixtures under
@@ -181,14 +185,13 @@ a pending test passes, it moves to `fixtures/sparql/` and is gated from
 then on. Every pending test fails on an engine gap tracked in its own
 issue.
 
-Measured in `'pgrdf'` mode on CI run 46372076410, after `sh:prefixes`
-(#190) and `langMatches` (#194):
+Measured in `'pgrdf'` mode on CI runs 46372076410 and 46376673373, after
+`sh:prefixes` (#190), `langMatches` (#194) and `$PATH` (#193):
 
 | W3C test | W3C expects | pgRDF | Set | Gap |
 |---|---|---|---|---|
 | `node/prefixes-001`, `pre-binding/pre-binding-005` | `conforms false` | `conforms false`, same result count as W3C | gated | |
-| `node/sparql-001`, `-002`, `-003` | `conforms false` | `conforms false`, each result reported twice | gated | #168 |
-| `property/sparql-001` | `conforms false` | `conforms false`, but 4 results for 1: `$PATH` is not substituted and matches every predicate | gated | #193 |
+| `node/sparql-001`, `-002`, `-003`, `property/sparql-001` | `conforms false` | `conforms false`, each result reported twice | gated | #168 |
 | `pre-binding/unsupported-sparql-003` | `sht:Failure` | refused: `SERVICE` is unsupported | gated | |
 | `pre-binding/unsupported-sparql-002` | `sht:Failure` | refused, incidentally: `empty BGP` | gated | #192, #195 |
 | `pre-binding/unsupported-sparql-005` | `sht:Failure` | refused, incidentally: parse error after `$this` is substituted | gated | #192 |
@@ -200,12 +203,11 @@ Measured in `'pgrdf'` mode on CI run 46372076410, after `sh:prefixes`
 | `pre-binding/pre-binding-002` | `conforms false` | error: the `$this` pre-binding next to a `UNION` is refused (#114) | pending | #196 |
 | `pre-binding/shapesGraph-001` | `conforms false` | `conforms true`: `$shapesGraph` is unbound | pending | #193 |
 
-A result marked *incidentally* passes on the W3C criterion. For a
-refusal, the validator does report a failure, but the error it gives
-is not the rule the test is about. For `property/sparql-001`, the
-verdict is right but the results are not. These tests stay gated on
-purpose: a change that removes the incidental cause turns them red,
-unless the real fix is in by then.
+A refusal marked *incidentally* passes on the W3C criterion: the
+validator does report a failure, but the error it gives is not the
+rule the test is about. These tests stay gated on purpose: a change
+that removes the incidental cause turns them red, unless the real fix
+(#192) is in by then.
 
 Seven of the 23 expect `mf:result sht:Failure`: the validator must
 refuse the shapes graph, for example a `sh:select` that uses `MINUS`

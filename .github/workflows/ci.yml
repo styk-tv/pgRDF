@@ -344,18 +344,21 @@ jobs:
         # pgRDF-native is demonstrably more correct than rudof's
         # SparqlEngine on the W3C suite as of shacl 0.3.2.
         run: bash tests/w3c-shacl/run.sh --pgrdf
-      - name: Measure W3C SHACL Core in 'pgrdf' and 'sparql' modes (not gated)
-        # The 98 Core fixtures above are graded in 'native' mode. This runs
-        # the same fixtures through the other two modes, graded on the same
-        # W3C sh:conforms, as a measurement (--measure: prints every result,
-        # always exits 0, names the failures). Once a mode passes all 98 it
-        # becomes a gate.
+      - name: Run W3C SHACL Core gate in 'pgrdf' mode
+        # The same 98 Core fixtures as the native gate, through 'pgrdf'
+        # mode, graded on the same W3C sh:conforms. Measured 98/98 before
+        # it became a gate (CI run 46380003066, --measure).
         timeout-minutes: 20
         env:
           PGRDF_RUNTIME: docker
-        run: |
-          bash tests/w3c-shacl/run.sh --pgrdf --core --measure
-          bash tests/w3c-shacl/run.sh --sparql --core --measure
+        run: bash tests/w3c-shacl/run.sh --pgrdf --core
+      - name: Run W3C SHACL Core gate in 'sparql' mode
+        # The same, through 'sparql' mode with the strict default. Measured
+        # 98/98 before it became a gate (CI run 46380003066).
+        timeout-minutes: 20
+        env:
+          PGRDF_RUNTIME: docker
+        run: bash tests/w3c-shacl/run.sh --sparql --core
       - name: Measure W3C SHACL-SPARQL pending tests (not gated)
         # A pending test is unproven by definition; a query that never
         # finishes must not hold the job.
