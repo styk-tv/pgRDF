@@ -77,6 +77,9 @@ jobs:
 
   test:
     runs-on: ubuntu-22.04
+    # The job takes about 13 minutes; a stuck one ends here, not at the
+    # six-hour default.
+    timeout-minutes: 45
     # Heavy job — runs on pushes to main and on Ready (non-draft) PRs only.
     # Draft PRs skip it and get fmt + clippy as the between-commit signal.
     if: github.event_name == 'push' || github.event.pull_request.draft == false
@@ -97,7 +100,9 @@ jobs:
           cache-on-failure: true
       - uses: ./.github/actions/setup-pgrx
         with: { pg: "${{ matrix.pg }}" }
-      - run: cargo pgrx test --no-default-features --features pg${{ matrix.pg }} pg${{ matrix.pg }}
+      # Through the watchdog: a test that stops making progress fails the
+      # step with the instance's wait state printed (who waits on whom).
+      - run: bash scripts/pgrx-test-watchdog.sh ${{ matrix.pg }} --no-default-features --features pg${{ matrix.pg }} pg${{ matrix.pg }}
       # #149: the PGXN source archive must build and install from the
       # archive ALONE. Releases 0.6.35-0.6.38 shipped archives that could
       # not compile (compile-time data files missing from DIST_PATHS) and
