@@ -37,6 +37,12 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   written as a SPARQL property path. Left as written, it was a variable that
   matched every predicate of the focus node, so valid data could be reported
   (for example an `rdf:type` IRI failing an `isLiteral` test).
+- **SHACL-SPARQL: a `sh:select` using `$shapesGraph` or `$currentShape` is
+  refused in `'pgrdf'` mode** (#193). pgRDF does not bind these optional
+  pre-bound variables (SHACL §5.2.2). Evaluated unbound, such a constraint
+  silently dropped rows and passed data it rejects. It now raises under the
+  strict default, or reports `conforms: null` with an `error` under
+  `strict => false`.
 - **SPARQL: `langMatches` in `FILTER`** (#194), with RFC 4647 basic filtering:
   `"*"` matches any language-tagged literal; any other range matches a tag that
   equals it or starts with it followed by `-`, ignoring case. It was refused
