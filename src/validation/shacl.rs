@@ -952,9 +952,16 @@ fn encode_object(obj: &Object) -> Value {
 
 fn format_literal(lit: &ConcreteLiteral) -> String {
     match lit {
-        ConcreteLiteral::StringLiteral { lexical_form, lang } => match lang {
-            Some(l) => format!("\"{lexical_form}\"@{l}"),
-            None => format!("\"{lexical_form}\""),
+        // RDF 1.2: a base direction is written after the language tag,
+        // `"Shalom"@he--rtl`; it is only ever set together with one.
+        ConcreteLiteral::StringLiteral {
+            lexical_form,
+            lang,
+            direction,
+        } => match (lang, direction) {
+            (Some(l), Some(d)) => format!("\"{lexical_form}\"@{l}--{d}"),
+            (Some(l), None) => format!("\"{lexical_form}\"@{l}"),
+            (None, _) => format!("\"{lexical_form}\""),
         },
         ConcreteLiteral::DatatypeLiteral {
             lexical_form,
@@ -1392,12 +1399,18 @@ mod tests {
 
     /// §5.3 #2 — validation against a `pgrdf.materialize`-d data
     /// graph reports violations against ENTAILED triples. A shape
-    /// targets `ex:Animal`; `ex:fido` is typed `ex:Dog` and only
-    /// `ex:Dog rdfs:subClassOf ex:Animal` makes it an Animal — that
-    /// `ex:fido a ex:Animal` triple exists ONLY after materialize.
-    /// The shape then requires `ex:name` (minCount 1), which fido
-    /// lacks ⇒ a violation reported against an entailment-bound
+    /// targets `ex:Animal`; `ex:fido` has no type, only an
+    /// `ex:hasOwner`, and `ex:hasOwner rdfs:domain ex:Animal` makes it an
+    /// Animal — that `ex:fido a ex:Animal` triple exists ONLY after
+    /// materialize. The shape then requires `ex:name` (minCount 1), which
+    /// fido lacks ⇒ a violation reported against an entailment-bound
     /// focus node. (RDFS profile reused from G1.)
+    ///
+    /// The entailment is `rdfs:domain` (rdfs2) because SHACL itself never
+    /// infers from it. It used to be `rdfs:subClassOf` (rdfs9), but a class
+    /// target selects the instances of the class's subclasses declared in
+    /// the data graph (SHACL §1.5), which shacl 0.3.42 applies; see
+    /// `a_class_target_selects_instances_of_its_subclasses`.
     #[pg_test]
     fn validate_materialised_graph_entailed() {
         let g_data: i64 = 8540;
@@ -1408,8 +1421,8 @@ mod tests {
             &[
                 "@prefix ex: <http://example.org/> .
                  @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-                 ex:Dog rdfs:subClassOf ex:Animal .
-                 ex:fido a ex:Dog ."
+                 ex:hasOwner rdfs:domain ex:Animal .
+                 ex:fido ex:hasOwner ex:bob ."
                     .into(),
                 g_data.into(),
             ],
@@ -1417,7 +1430,7 @@ mod tests {
         .unwrap();
 
         // Shape: every ex:Animal must carry an ex:name. fido is an
-        // Animal ONLY by rdfs9 entailment (ex:Dog ⊑ ex:Animal).
+        // Animal ONLY by rdfs2 entailment (the domain of ex:hasOwner).
         Spi::run_with_args("SELECT pgrdf.add_graph($1)", &[g_shapes.into()]).unwrap();
         Spi::run_with_args(
             "SELECT pgrdf.parse_turtle($1, $2)",
@@ -1436,7 +1449,7 @@ mod tests {
         )
         .unwrap();
 
-        // Before materialize: fido is only ex:Dog, not ex:Animal —
+        // Before materialize: fido has no type, so it is not an ex:Animal —
         // the shape has no target ⇒ conforms vacuously.
         let pre: pgrx::JsonB = Spi::get_one_with_args(
             "SELECT pgrdf.validate($1, $2)",
@@ -1450,7 +1463,7 @@ mod tests {
             "pre-materialize: ex:fido is not yet an ex:Animal target"
         );
 
-        // Materialise under the RDFS profile (G1). rdfs9 derives
+        // Materialise under the RDFS profile (G1). rdfs2 derives
         // `ex:fido a ex:Animal`.
         Spi::run_with_args("SELECT pgrdf.materialize($1, 'rdfs')", &[g_data.into()]).unwrap();
 
@@ -1478,6 +1491,46 @@ mod tests {
             fido,
             "no violation reported against entailment-bound ex:fido"
         );
+    }
+
+    /// A class target selects the SHACL instances of the class: nodes typed
+    /// with it or with a subclass of it, by `rdfs:subClassOf` in the data
+    /// graph (SHACL §1.5, §2.1.3.2). No materialization is needed. shacl
+    /// 0.3.24 matched direct `rdf:type` only; 0.3.42 follows the spec.
+    #[pg_test]
+    fn a_class_target_selects_instances_of_its_subclasses() {
+        let g: i64 = 8583;
+        Spi::run_with_args("SELECT pgrdf.add_graph($1)", &[g.into()]).unwrap();
+        Spi::run_with_args(
+            "SELECT pgrdf.parse_turtle($1, $2)",
+            &[
+                "@prefix ex: <http://example.org/> .
+                 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                 @prefix sh: <http://www.w3.org/ns/shacl#> .
+                 ex:Dog rdfs:subClassOf ex:Mammal .
+                 ex:Mammal rdfs:subClassOf ex:Animal .
+                 ex:fido a ex:Dog .
+                 ex:AnimalShape a sh:NodeShape ; sh:targetClass ex:Animal ;
+                     sh:property [ sh:path ex:name ; sh:minCount 1 ] ."
+                    .into(),
+                g.into(),
+            ],
+        )
+        .unwrap();
+        for mode in ["native", "pgrdf"] {
+            let j =
+                Spi::get_one::<pgrx::JsonB>(&format!("SELECT pgrdf.validate({g}, {g}, '{mode}')"))
+                    .unwrap()
+                    .unwrap();
+            let focus: Vec<&str> = j.0["results"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{mode}: no results: {}", j.0))
+                .iter()
+                .filter_map(|r| r["focusNode"].as_str())
+                .collect();
+            assert_eq!(j.0["conforms"], serde_json::json!(false), "{mode}: {}", j.0);
+            assert_eq!(focus, vec!["http://example.org/fido"], "{mode}: {}", j.0);
+        }
     }
 
     /// TH-8 — Track H Architecture-1 dispatcher integration.
@@ -2374,6 +2427,141 @@ ex:CourseTaughtByOneProfessor a sh:NodeShape ;
             );
         }
         assert_eq!(p.0["mode"], serde_json::json!("pgrdf"));
+    }
+
+    // ── SHACL 1.2 forms under 'pgrdf' (shacl 0.3.42) ────────────────────
+    //
+    // 'pgrdf' mode is rudof's validator, which evaluates sh:sparql itself,
+    // unioned with pgRDF's own SHACL-SPARQL walker. The walker reads a
+    // shape's targets and its sh:deactivated, and since shacl 0.3.42 both
+    // can be SHACL 1.2 node expressions. Where the walker cannot evaluate
+    // one exactly it must stay out, so the verdict is rudof's. It must never
+    // report a focus node rudof's half does not.
+
+    /// The SHACL-SPARQL results of one validate call, as (focus node,
+    /// component) pairs, sorted.
+    fn sparql_results(g: i64, mode: &str) -> Vec<(String, String)> {
+        let j = Spi::get_one::<pgrx::JsonB>(&format!(
+            "SELECT pgrdf.validate({g}, {g}, '{mode}', false)"
+        ))
+        .unwrap()
+        .unwrap();
+        let mut out: Vec<(String, String)> = j.0["results"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{mode}: no results array: {}", j.0))
+            .iter()
+            .map(|r| {
+                (
+                    r["focusNode"].as_str().unwrap_or_default().to_string(),
+                    r["sourceConstraintComponent"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
+                )
+            })
+            .collect();
+        out.sort();
+        out
+    }
+
+    fn load_one_graph(g: i64, ttl: &str) {
+        Spi::run_with_args("SELECT pgrdf.add_graph($1)", &[g.into()]).unwrap();
+        Spi::run_with_args("SELECT pgrdf.parse_turtle($1, $2)", &[ttl.into(), g.into()]).unwrap();
+    }
+
+    const SPARQL_BAD: &str = "SELECT $this WHERE { $this <http://ex/bad> ?x }";
+
+    /// A shape deactivated by a node expression is off for the focus nodes
+    /// the expression is true for. `ex:a` has `ex:skip`, so the shape is off
+    /// for it; `ex:b` has not, so `ex:b` alone violates.
+    #[pg_test]
+    fn pgrdf_mode_honours_a_deactivation_given_by_a_node_expression() {
+        let g: i64 = 8580;
+        load_one_graph(
+            g,
+            &format!(
+                "@prefix sh: <http://www.w3.org/ns/shacl#> .
+                 @prefix shnex: <http://www.w3.org/ns/shacl-node-expr#> .
+                 @prefix ex: <http://ex/> .
+                 ex:S a sh:NodeShape ; sh:targetNode ex:a, ex:b ;
+                   sh:deactivated [ shnex:exists [ shnex:pathValues ex:skip ] ] ;
+                   sh:sparql [ a sh:SPARQLConstraint ; sh:select \"{SPARQL_BAD}\" ] .
+                 ex:a ex:bad 1 ; ex:skip true .
+                 ex:b ex:bad 2 ."
+            ),
+        );
+        let native = sparql_results(g, "native");
+        let pgrdf = sparql_results(g, "pgrdf");
+        assert_eq!(
+            native,
+            vec![(
+                "http://ex/b".to_string(),
+                "http://www.w3.org/ns/shacl#SPARQLConstraintComponent".to_string()
+            )],
+            "native: only ex:b is checked"
+        );
+        assert_eq!(pgrdf, native, "'pgrdf' must agree with 'native'");
+    }
+
+    /// `sh:deactivated true` turns the shape off for every focus node, in
+    /// both modes.
+    #[pg_test]
+    fn pgrdf_mode_skips_a_shape_deactivated_by_true() {
+        let g: i64 = 8581;
+        load_one_graph(
+            g,
+            &format!(
+                "@prefix sh: <http://www.w3.org/ns/shacl#> .
+                 @prefix ex: <http://ex/> .
+                 ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:deactivated true ;
+                   sh:sparql [ a sh:SPARQLConstraint ; sh:select \"{SPARQL_BAD}\" ] .
+                 ex:a ex:bad 1 ."
+            ),
+        );
+        assert_eq!(sparql_results(g, "native"), vec![]);
+        assert_eq!(sparql_results(g, "pgrdf"), vec![]);
+    }
+
+    /// `sh:targetWhere` targets the nodes that conform to a shape: here the
+    /// instances of `ex:C`. `ex:a` is one and violates; `ex:b` is not
+    /// targeted.
+    #[pg_test]
+    fn pgrdf_mode_agrees_with_native_on_target_where() {
+        let g: i64 = 8582;
+        load_one_graph(
+            g,
+            &format!(
+                "@prefix sh: <http://www.w3.org/ns/shacl#> .
+                 @prefix ex: <http://ex/> .
+                 ex:S a sh:NodeShape ; sh:targetWhere [ sh:class ex:C ] ;
+                   sh:sparql [ a sh:SPARQLConstraint ; sh:select \"{SPARQL_BAD}\" ] .
+                 ex:a a ex:C ; ex:bad 1 .
+                 ex:b ex:bad 2 ."
+            ),
+        );
+        let native = sparql_results(g, "native");
+        assert_eq!(
+            native,
+            vec![(
+                "http://ex/a".to_string(),
+                "http://www.w3.org/ns/shacl#SPARQLConstraintComponent".to_string()
+            )],
+            "native: ex:a is the one target"
+        );
+        assert_eq!(sparql_results(g, "pgrdf"), native);
+    }
+
+    /// A literal's RDF 1.2 base direction is part of the literal and is
+    /// rendered the way Turtle writes it.
+    #[test]
+    fn a_literal_keeps_its_base_direction() {
+        use rudof_rdf::rdf_core::term::literal::{BaseDirection, ConcreteLiteral, Lang};
+        let lit = ConcreteLiteral::StringLiteral {
+            lexical_form: "Shalom".to_string(),
+            lang: Some(Lang::new("he").unwrap()),
+            direction: Some(BaseDirection::Rtl),
+        };
+        assert_eq!(super::format_literal(&lit), "\"Shalom\"@he--rtl");
     }
 
     // ── validate as a recorded act; the in-memory guard ────────────────

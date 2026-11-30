@@ -6,6 +6,81 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ## [Unreleased]
 
+## [0.6.43] — 2026-11-29
+
+pgRDF builds on pgrx 0.20.1. PostgreSQL 19 builds and passes CI beside 18, and
+PostgreSQL 14 leaves the supported set. The SHACL library moves from 0.3.24 to
+0.3.42, which changes validation results in two places, both toward the SHACL
+specification. The SQL surface is unchanged: the upgrade from 0.6.42 changes
+only the version.
+
+### Changed
+
+- **PostgreSQL 14 is no longer supported.** pgrx 0.20 builds PostgreSQL 15 to
+  19, so the `pg14` feature is gone and `META.json` requires 15. An
+  installation on PostgreSQL 14 stays on 0.6.42.
+- **Built with pgrx 0.20.1** (was 0.19.3), ported in #183. pgrx 0.20 needs
+  `libclang` at build time, as before.
+- **Minimum Rust 1.99.1** (was 1.96), pgrx 0.20's floor. The builder images
+  are `rust:1.99.1-trixie`, and the release `MANIFEST.json` says so.
+- **Dependencies at their current versions:** shacl, rudof_rdf and prefixmap
+  0.3.42 (from 0.3.24), oxrdf 0.3.5, oxttl 0.2.5, spargebra 0.4.8,
+  serde_json 1.0.154, sha2 0.11.2. `reasonable` stays 0.4.4; 0.5 is still a
+  pre-release.
+- **A class target selects instances of subclasses** (shacl 0.3.42).
+  `sh:targetClass ex:Animal` now selects a node typed `ex:Dog` when the data
+  graph says `ex:Dog rdfs:subClassOf ex:Animal`, at any depth, as SHACL
+  defines a class's instances (§1.5, §2.1.3.2). Through 0.6.42 only a direct
+  `rdf:type ex:Animal` counted, so such a node went unvalidated. A data graph
+  that declares subclasses can report violations it did not before. Running
+  `pgrdf.materialize` first is no longer needed for this.
+- **Range constraints on derived integer types** (shacl 0.3.42). Measured with
+  `sh:minInclusive 0` on `"5"`: `xsd:long`, `short`, `byte`,
+  `nonNegativeInteger`, `unsignedInt` and `unsignedLong` now conform in
+  `'native'` and `'pgrdf'` mode. With shacl 0.3.24 (0.6.40 to 0.6.42) all six
+  reported a violation. `xsd:int` still reports one in those two modes;
+  `'sparql'` mode is correct for every type measured.
+- **SHACL 1.2 forms in `'pgrdf'` mode.** shacl 0.3.42 reads `sh:targetWhere`,
+  and node expressions in `sh:targetNode` and `sh:deactivated`. `'pgrdf'` mode
+  unions shacl's validator with pgRDF's own SHACL-SPARQL pass. That pass
+  evaluates constant forms itself and leaves any other shape to shacl's
+  validator, which evaluates `sh:sparql` too. Tests pin that both modes report
+  the same results for a shape deactivated by an expression, for
+  `sh:deactivated true`, and for `sh:targetWhere`. Before this, the pass
+  treated an expression it could not read as "active" and reported focus nodes
+  the expression had turned off.
+- **Validation reports keep a literal's base direction** (RDF 1.2), written
+  `"Shalom"@he--rtl`.
+
+### Added
+
+- **PostgreSQL 19** (#74): a `pg19` feature, and CI builds, tests and runs the
+  upgrade, dump, loader and counts gates on 19 as on 18. For the Compose
+  development setup, `PG_MAJOR=19` selects the 19 runtime, with a data volume
+  of its own. Release files remain PostgreSQL 18.
+- **A stuck test fails CI in minutes.** `scripts/pgrx-test-watchdog.sh` runs
+  the pgrx tests. When no test finishes for five minutes, it prints the test
+  instance's wait state, the kernel state and stack samples of a backend that
+  is running. It then ends the backends so cargo reports each failure. The
+  test job also has a 45-minute limit.
+
+### Known issue
+
+- **A whole-graph read can fail to finish when the dictionary's statistics say
+  it is empty** (#186). This affects `export_graph`, `graph_digest`,
+  `structural_digest` and the manifest, and has been so since 0.6.41. When the
+  dictionary was last analysed while near-empty, PostgreSQL can plan the read
+  as a cross product of the dictionary with itself. That can happen in the
+  transaction that loaded the graph, or before autovacuum analyses the
+  dictionary again after a large load. Running `ANALYZE
+  pgrdf._pgrdf_dictionary` after a large load avoids it.
+
+### Upgrading
+
+`ALTER EXTENSION pgrdf UPDATE` after installing the new library and
+restarting. No catalog object changes: pgrx 0.20.1 generates the same
+statements as 0.6.42's install script, in a different order.
+
 ## [0.6.42] — 2026-11-29
 
 Knowing the graphs takes milliseconds. pgRDF now keeps a count per graph as it

@@ -7,15 +7,20 @@ archive.
 
 ## Requirements
 
-- PostgreSQL 18 with its development files (`pg_config`, server
-  headers). On Debian / Ubuntu: `postgresql-server-dev-18`.
-- Rust 1.96 or newer.
-- `cargo-pgrx` **0.19.3**, which must match the `pgrx` version in
+- PostgreSQL 15 to 19 with its development files (`pg_config`, server
+  headers). On Debian / Ubuntu: `postgresql-server-dev-18` (or the
+  package for your major). Release archives are built for PostgreSQL
+  18; CI builds and tests 18 and 19. PostgreSQL 14 is not supported
+  from 0.6.43 (pgrx 0.20 does not build it); use 0.6.42 there.
+- Rust 1.99.1 or newer.
+- `cargo-pgrx` **0.20.1**, which must match the `pgrx` version in
   `Cargo.toml`.
+- `libclang` (Debian / Ubuntu: `libclang-dev`), which pgrx uses to read
+  the PostgreSQL headers.
 
 ```bash
-cargo install cargo-pgrx --locked --version 0.19.3
-cargo pgrx init --pg18 "$(which pg_config)"
+cargo install cargo-pgrx --locked --version 0.20.1
+cargo pgrx init --pg18 "$(which pg_config)"   # --pg19 for PostgreSQL 19, and so on
 ```
 
 ## Build and install

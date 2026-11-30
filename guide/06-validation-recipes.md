@@ -286,13 +286,16 @@ operator usually sets it per database with `ALTER DATABASE … SET`.
 Validation sees inferred triples as well as asserted ones. To validate
 the consequences of your ontology, run `materialize` first.
 
-This matters for targets too. `sh:targetClass foaf:Person` currently
-selects only resources typed `foaf:Person` directly. An `ex:Engineer`
-whose class is a subclass of `foaf:Person` is selected only after
-`materialize` has added its `foaf:Person` type. A shape
-that targets `foaf:Person` will then also check resources that are
-Persons only by inference. The [tour](tour.md#4-validate-it-with-shacl)
-shows this end to end.
+For targets, part of that comes without reasoning. Since 0.6.43,
+`sh:targetClass foaf:Person` selects what SHACL calls the instances of
+`foaf:Person`: resources typed `foaf:Person`, or typed with a class that
+is a subclass of it by the `rdfs:subClassOf` triples in the data graph,
+at any depth. An `ex:Engineer` is selected when the data graph says
+`ex:Engineer rdfs:subClassOf foaf:Person`. A type that only another
+entailment gives, such as the `rdfs:domain` of a property the resource
+uses, is there after `materialize` and not before. The
+[tour](tour.md#4-validate-it-with-shacl) shows a class hierarchy
+end to end.
 
 ## Next
 

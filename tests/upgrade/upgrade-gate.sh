@@ -103,10 +103,16 @@ old_inv=$(q $UP -c "SELECT string_agg(graph_id || ':' || asserted || '+' || infe
 [ "$old_inv" = "$(q $UP -c "$scanned")" ] || fail "before the upgrade the inventory said '$old_inv', a scan says '$(q $UP -c "$scanned")'"
 ok "before the upgrade: a write landed, and graph_inventory() answers with exact counts ($old_inv)"
 
-# 4. The upgrade, as a superuser. It says how many graphs have no owner.
+# 4. The upgrade, as a superuser. The step to 0.6.42 says how many graphs
+#    have no owner. A later step changes no catalog object and has nothing
+#    to say, so from 0.6.42 on the update prints nothing at all.
 notices=$("${PSQL[@]}" -d $UP -v ON_ERROR_STOP=1 -q -c "ALTER EXTENSION pgrdf UPDATE" 2>&1)
-echo "$notices" | grep -q "1 graph(s) have no recorded owner" \
-  || fail "the upgrade did not report the graph with no recorded owner; it said: $notices"
+if [ "$(printf '%s\n' "$PREV" 0.6.42 | sort -V | head -1)" != 0.6.42 ]; then
+  echo "$notices" | grep -q "1 graph(s) have no recorded owner" \
+    || fail "the upgrade did not report the graph with no recorded owner; it said: $notices"
+else
+  [ -z "$notices" ] || fail "the update from $PREV printed '$notices'; it changes no catalog object"
+fi
 got=$(q $UP -c "SELECT extversion FROM pg_extension WHERE extname = 'pgrdf'")
 [ "$got" = "$CUR" ] || fail "extversion after update is $got, expected $CUR"
 blocking=$(q $UP -c "SELECT count(*) FROM pgrdf.ownership_drift() WHERE blocking")

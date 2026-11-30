@@ -70,7 +70,7 @@ use rudof_rdf::rdf_core::SHACLPath;
 use rudof_rdf::rdf_core::term::Object;
 use serde_json::{Value, json};
 use shacl::ir::components::BasicSparql;
-use shacl::ir::{IRComponent, IRSchema, IRShape};
+use shacl::ir::{IRComponent, IRNodeExpr, IRSchema, IRShape, IRTarget};
 use shacl::types::{Severity, Target};
 use shacl::validator::store::ShaclDataManager;
 use std::io::Cursor;
@@ -155,8 +155,9 @@ pub fn run_pgrdf_sparql(data_graph_id: i64, shapes_graph_id: i64) -> Value {
 /// Walk semantics:
 /// - Iterates every shape via `IRSchema::iter()` — both node shapes
 ///   and property shapes.
-/// - Skips deactivated shapes (`shape.deactivated() == true`) per
-///   SHACL §3.3.
+/// - Skips deactivated shapes per SHACL §3.3, and shapes whose
+///   `sh:deactivated` is a node expression this walker does not evaluate
+///   (see `active_for_every_focus_node`).
 /// - Skips deactivated constraints within a live shape
 ///   (`sparql.deactivated() == Some(true)`).
 /// - Returns owned values (clones) so the caller does not need to
@@ -169,7 +170,7 @@ pub fn run_pgrdf_sparql(data_graph_id: i64, shapes_graph_id: i64) -> Value {
 pub fn walk_schema_for_sparql(schema: &IRSchema) -> Vec<(IRShape, BasicSparql)> {
     let mut out = Vec::new();
     for (_id, shape) in schema.iter() {
-        if shape.deactivated() {
+        if !active_for_every_focus_node(shape.deactivated()) {
             continue;
         }
         for component in shape.components() {
@@ -182,6 +183,34 @@ pub fn walk_schema_for_sparql(schema: &IRSchema) -> Vec<(IRShape, BasicSparql)> 
         }
     }
     out
+}
+
+/// True when a shape with this `sh:deactivated` is on for every focus node,
+/// so this walker can evaluate its constraints. False when it is off, or
+/// may be off for some focus nodes.
+///
+/// Since shacl 0.3.42 `sh:deactivated` is a SHACL 1.2 node expression,
+/// evaluated per focus node: the shape is off where the value is the
+/// `xsd:boolean` `true` (the rule rudof's validator applies). This walker
+/// evaluates constants only. A shape it cannot decide is left to the other
+/// half of `'pgrdf'` mode, rudof's validator, which evaluates `sh:sparql`
+/// itself. Evaluating such a shape here as if it were on reported focus nodes
+/// the expression had turned off.
+fn active_for_every_focus_node(deactivated: Option<&IRNodeExpr>) -> bool {
+    const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+    match deactivated {
+        None | Some(IRNodeExpr::Iri(_)) => true,
+        Some(IRNodeExpr::Literal(l)) => {
+            let lit = l.literal();
+            let is_true = lit
+                .datatype()
+                .get_iri()
+                .is_ok_and(|i| i.as_str() == XSD_BOOLEAN)
+                && lit.lexical_form() == "true";
+            !is_true
+        }
+        Some(_) => false,
+    }
 }
 
 /// TH-9 — Resolve a shape's target declarations to a set of focus-node
@@ -208,12 +237,12 @@ pub fn walk_schema_for_sparql(schema: &IRSchema) -> Vec<(IRShape, BasicSparql)> 
 /// same (targets, data_graph) pair return a byte-identical IRI list —
 /// required by the benchmark-row determinism contract TH-3 / TH-4
 /// will land.
-pub fn resolve_focus_nodes(targets: &[Target], data_graph_id: i64) -> Vec<String> {
+pub fn resolve_focus_nodes(targets: &[IRTarget], data_graph_id: i64) -> Vec<String> {
     let mut focus: Vec<String> = Vec::new();
     for target in targets {
         match target {
-            Target::Node(Object::Iri(iri)) => {
-                focus.push(iri.as_str().to_string());
+            Target::Node(IRNodeExpr::Iri(iri)) => {
+                focus.push(iri.iri().as_str().to_string());
             }
             Target::Class(Object::Iri(class_iri))
             | Target::ImplicitClass(Object::Iri(class_iri)) => {
@@ -225,6 +254,11 @@ pub fn resolve_focus_nodes(targets: &[Target], data_graph_id: i64) -> Vec<String
             Target::ObjectsOf(pred_iri) => {
                 focus.extend(spi_objects_of(pred_iri.as_str(), data_graph_id));
             }
+            // SHACL 1.2 (shacl 0.3.42): an `sh:targetNode` given by a node
+            // expression, and `sh:targetWhere`. This walker does not evaluate
+            // either; rudof's validator, the other half of 'pgrdf' mode,
+            // does, so they add no focus nodes here.
+            Target::Node(_) | Target::Where(_) => {}
             // Wrong* — SHACL §5.6: ill-formed targets. Skip for MVP.
             _ => {}
         }

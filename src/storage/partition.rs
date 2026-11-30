@@ -116,7 +116,7 @@ pub(crate) fn acquire_partition_ddl_gate() {
 ///    observe the partition and skip its own `CREATE`.
 /// 4. `CREATE TABLE IF NOT EXISTS … PARTITION OF …` — belt-and-
 ///    suspenders. `IF NOT EXISTS` on `CREATE TABLE … PARTITION OF`
-///    is valid on every supported server (PG 14–17; supported since
+///    is valid on every supported server (PG 15–19; supported since
 ///    PG 10). With the advisory lock + re-check it should never
 ///    actually fire, but it removes the last theoretical window.
 fn create_partition_impl(part_name: &str, graph_id: i64) {
@@ -392,10 +392,11 @@ pub(crate) fn storage_owner_oid() -> Option<pgrx::pg_sys::Oid> {
         if rel == pgrx::pg_sys::InvalidOid {
             return None;
         }
-        let tup = pgrx::pg_sys::SearchSysCache1(
-            pgrx::pg_sys::SysCacheIdentifier::RELOID as i32,
-            pgrx::pg_sys::Datum::from(rel),
-        );
+        // The cache identifier is a u32 constant up to PostgreSQL 18 and an
+        // i32 on 19, so the cast is needed on one and a no-op on the other.
+        #[allow(clippy::unnecessary_cast)]
+        let reloid = pgrx::pg_sys::SysCacheIdentifier::RELOID as i32;
+        let tup = pgrx::pg_sys::SearchSysCache1(reloid, pgrx::pg_sys::Datum::from(rel));
         if tup.is_null() {
             return None;
         }

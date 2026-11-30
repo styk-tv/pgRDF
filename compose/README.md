@@ -39,6 +39,21 @@ that the mounted files belong together; the version in `pgrdf.control`
 must match the `pgrdf--<version>.sql` file. If they don't, `compose up`
 stops with an error rather than failing later at `CREATE EXTENSION`.
 
+## Another PostgreSQL major
+
+PostgreSQL 18 is the default. To build and run against 19 (or 15 to 17),
+set `PG_MAJOR` for both steps:
+
+```sh
+PG_MAJOR=19 just build-ext
+PG_MAJOR=19 PGRDF_RUN_RUNTIME=docker just compose-up
+```
+
+Each major keeps its data in a volume of its own
+(`<project>_pgrdf-pg<major>-data`), so switching majors never hands one
+major's data directory to another. `compose/extensions/` holds one build
+at a time: rebuild when you switch.
+
 ## What's where
 
 ```

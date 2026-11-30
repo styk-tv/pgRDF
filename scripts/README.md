@@ -1,6 +1,6 @@
 # scripts/
 
-Release tooling. None of it is needed to build or use pgRDF.
+Release and CI tooling. None of it is needed to build or use pgRDF.
 
 | Script | Used by | What it does |
 |---|---|---|
@@ -8,6 +8,7 @@ Release tooling. None of it is needed to build or use pgRDF.
 | `gh-watch.sh [tag]` | maintainer, after pushing a tag | Waits for the release chain for that tag (`release.yml` → `oci-publish.yml` → `update-latest-md.yml`) and prints the outcome. Defaults to the most recent local tag. Needs `gh`. |
 | `render-latest-md.py` | CI (`update-latest-md.yml`) | Renders `LATEST.md` from the published, attestation-verified GHCR digests. Reads `VER` from the environment and calls `gh api`. |
 | `validate-bundle.sh <dir\|tarball> [version]` | anyone holding a release bundle | Checks that a bundle's `MANIFEST.json` agrees with its control file and SQL files, and optionally with an expected version. Needs `jq`. |
+| `pgrx-test-watchdog.sh <pg-major> <args…>` | CI (`ci.yml`, test job) | Runs `cargo pgrx test <args…>`. When no test finishes for `PGRX_WATCHDOG_STALL` seconds (default 300), it prints the test instance's wait state (who waits on whom; on Linux also each backend's kernel state, the test process's threads, and stack samples of a backend that is running), ends the client backends so cargo prints its report, and fails. Needs `psql`; `PSQL` overrides its path. |
 
 ## Cutting a release
 

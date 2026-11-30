@@ -184,8 +184,11 @@ SELECT jsonb_pretty(pgrdf.validate(
 }
 ```
 
-The shape targets `foaf:Person`, and the people only became Persons
-through reasoning. Validation sees the inferred triples too.
+The shape targets `foaf:Person`. Nobody was typed `foaf:Person` in the
+data, but SHACL counts the instances of a subclass as instances of the
+class, by the `rdfs:subClassOf` triples in the data graph, so the
+Engineers and Managers are checked, before `materialize` or after.
+Validation sees the inferred triples too.
 `act_recorded` says the verdict was written to the graph's act record;
 step 6 reads it back.
 
