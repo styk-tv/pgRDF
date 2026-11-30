@@ -94,12 +94,14 @@ ACCEPT="${ACCEPT:-0}"
 
 SPARQL_MODE=0
 PGRDF_MODE=0
+PENDING=0
 filter=""
 for arg in "$@"; do
   case "${arg}" in
-    --sparql) SPARQL_MODE=1 ;;
-    --pgrdf)  PGRDF_MODE=1 ;;
-    *)        filter="${arg}" ;;
+    --sparql)  SPARQL_MODE=1 ;;
+    --pgrdf)   PGRDF_MODE=1 ;;
+    --pending) PENDING=1 ;;
+    *)         filter="${arg}" ;;
   esac
 done
 
@@ -138,6 +140,15 @@ else
   MODE_ARG=""
   MODE_LABEL="native"
   FIX_DIR="${CORE_DIR}"
+fi
+
+# --pending measures the W3C tests that are vendored but not yet gated
+# (`<dir>-pending/`, e.g. fixtures/sparql-pending/). Every result is
+# printed and the run always exits 0: a pending test that passes is
+# named in the summary so it can be moved into the gated directory.
+if [ "${PENDING}" -eq 1 ]; then
+  FIX_DIR="${FIX_DIR}-pending"
+  MODE_LABEL="${MODE_LABEL}, pending"
 fi
 
 # Two fixture forms:
@@ -205,15 +216,24 @@ run_one() {
   else
     sgid="${gid}"
   fi
+  # The marker row shows the loads succeeded, so an error after it was
+  # raised by validate itself (what an `sht:Failure` test expects).
+  sql+="SELECT '${VALIDATE_MARKER}';"$'\n'
   sql+="SELECT pgrdf.validate(${gid}, ${sgid}${MODE_ARG})::text;"$'\n'
   "${RUNTIME}" exec -i "${CONTAINER}" \
     psql -U "${PSQL_USER}" -d "${PSQL_DB}" \
-    -X -A -t -q -v ON_ERROR_STOP=1 <<<"${sql}"
+    -X -A -t -q -v ON_ERROR_STOP=1 <<<"${sql}" 2>"${ERR_FILE}"
 }
+VALIDATE_MARKER="pgrdf-w3c-harness: validate"
+# psql's stderr (notices, warnings, the error an `sht:Failure` test
+# expects) is kept per fixture, then passed on to this script's stderr.
+ERR_FILE="$(mktemp)"
+trap 'rm -f "${ERR_FILE}"' EXIT
 
 pass=0
 fail=0
 baselined=0
+declare -a passed=()
 
 for name in "${tests[@]}"; do
   expected="${FIX_DIR}/${name}.expected.json"
@@ -231,13 +251,41 @@ for name in "${tests[@]}"; do
   else
     raw="$(run_one "${FIX_DIR}/${name}.ttl" "${gid}")"
   fi
+  cat "${ERR_FILE}" >&2
+  err="$(grep -m1 -E 'ERROR:' "${ERR_FILE}" | sed -E 's/^.*ERROR: +//')"
   # Keep only the JSON object the validate() call emits (last `{…}`
   # line; the leading rows are add_graph / parse_turtle returns).
   jline="$(printf '%s\n' "${raw}" | grep -E '^\{' | tail -1)"
 
+  # `sht:Failure`: the W3C test expects the validator to refuse the
+  # shapes graph (expected.json `{"failure":true}`). It passes when
+  # validate itself raised an error, after the loads succeeded. Under
+  # --sparql, whose contract is only that `conforms` is never null, a
+  # refusal and a Boolean verdict both pass.
+  if [ -f "${expected}" ] && grep -qE '"failure"[[:space:]]*:[[:space:]]*true' "${expected}"; then
+    if printf '%s\n' "${raw}" | grep -qF "${VALIDATE_MARKER}" && [ -z "${jline}" ] && [ -n "${err}" ]; then
+      printf '  \033[32mPASS\033[0m     %s  {"failure":true} (refused: %s)\n' "${name}" "${err}"
+      pass=$((pass + 1)); passed+=("${name}")
+    elif [ "${SPARQL_MODE}" -eq 1 ] && printf '%s' "${jline}" | grep -qE '"conforms"[ ]*:[ ]*(true|false)'; then
+      printf '  \033[32mPASS\033[0m     %s  (sparql dispatch reached, not refused)\n' "${name}"
+      pass=$((pass + 1)); passed+=("${name}")
+    else
+      printf '  \033[31mFAIL\033[0m     %s\n' "${name}"
+      printf '    expected: {"failure":true} (validate refuses the shapes graph)\n'
+      if [ -n "${jline}" ]; then
+        printf '    actual:   %s\n' "$(printf '%s' "${jline}" | grep -oE '"conforms"[ ]*:[ ]*(true|false|null)' | head -1)"
+      else
+        printf '    actual:   error before validate: %s\n' "${err:-none}"
+      fi
+      fail=$((fail + 1))
+    fi
+    continue
+  fi
+
   if [ -z "${jline}" ]; then
     printf '  \033[31mFAIL\033[0m     %s  (no validate JSON returned)\n' "${name}"
     printf '%s\n' "${raw}" | sed 's/^/    /' | tail -5
+    [ -z "${err}" ] || printf '    error: %s\n' "${err}"
     fail=$((fail + 1))
     continue
   fi
@@ -273,7 +321,7 @@ for name in "${tests[@]}"; do
   if [ "${SPARQL_MODE}" -eq 1 ]; then
     if [ "${conforms}" = "true" ] || [ "${conforms}" = "false" ]; then
       printf '  \033[32mPASS\033[0m     %s  conforms=%s (sparql dispatch reached)\n' "${name}" "${conforms}"
-      pass=$((pass + 1))
+      pass=$((pass + 1)); passed+=("${name}")
     else
       printf '  \033[31mFAIL\033[0m     %s  (sparql sub-run conforms is JSON null)\n' "${name}"
       printf '    expected: conforms is a Boolean (true|false)\n'
@@ -299,7 +347,7 @@ for name in "${tests[@]}"; do
   got="$(printf '%s' "${actual}" | tr -d ' \n\t')"
   if [ "${want}" = "${got}" ]; then
     printf '  \033[32mPASS\033[0m     %s  %s (violations=%s)\n' "${name}" "${got}" "${vcount}"
-    pass=$((pass + 1))
+    pass=$((pass + 1)); passed+=("${name}")
   else
     printf '  \033[31mFAIL\033[0m     %s\n' "${name}"
     printf '    expected: %s\n' "${want}"
@@ -310,4 +358,13 @@ done
 
 printf '\nw3c-shacl summary [%s]: %d pass, %d fail, %d new baselines\n' \
   "${MODE_LABEL}" "${pass}" "${fail}" "${baselined}"
+if [ "${PENDING}" -eq 1 ]; then
+  # Measured, never gated. A pending test that passes belongs in the
+  # gated directory; name it so that move is not missed.
+  if [ "${#passed[@]}" -gt 0 ]; then
+    printf 'pending tests that pass now (move to %s): %s\n' \
+      "$(basename "${FIX_DIR%-pending}")" "${passed[*]}"
+  fi
+  exit 0
+fi
 [ "${fail}" -eq 0 ]

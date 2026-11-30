@@ -343,6 +343,18 @@ jobs:
         # pgRDF-native is demonstrably more correct than rudof's
         # SparqlEngine on the W3C suite as of shacl 0.3.2.
         run: bash tests/w3c-shacl/run.sh --pgrdf
+      - name: Measure W3C SHACL-SPARQL pending tests (not gated)
+        # A pending test is unproven by definition; a query that never
+        # finishes must not hold the job.
+        timeout-minutes: 10
+        env:
+          PGRDF_RUNTIME: docker
+        # The W3C SHACL-SPARQL tests vendored but not yet gated
+        # (fixtures/sparql-pending/, #189), measured on every run
+        # through the same 'pgrdf' mode. run.sh --pending prints each
+        # result and always exits 0; it names any pending test that
+        # now passes, to be moved into fixtures/sparql/ and gated.
+        run: bash tests/w3c-shacl/run.sh --pgrdf --pending
       - name: Run LUBM-shape correctness gate
         env:
           PGRDF_RUNTIME: docker

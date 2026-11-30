@@ -19,7 +19,8 @@ major and runnable locally via `just test-shacl-manifest`.
         │   ├── <name>.data.ttl         (two-file tests: the W3C data file)
         │   ├── <name>.shapes.ttl       (two-file tests: the W3C shapes file)
         │   └── <name>.expected.json    ({conforms}, from the W3C mf:result)
-        └── sparql/                     (SHACL-SPARQL — same three files)
+        ├── sparql/                     (SHACL-SPARQL, gated — same three files)
+        └── sparql-pending/             (SHACL-SPARQL, measured, not gated)
 
 The `.ttl` fixtures are a curated, **vendored** subset of the W3C
 `data-shapes-test-suite` SHACL Core tests
@@ -147,6 +148,7 @@ restored; the verdicts did not change.
 | `just test-shacl-manifest` | `pgrdf.validate(g,g)` — `'native'` | `fixtures/core/` | **hard gate** — every vendored Core fixture matches its W3C `sh:conforms` |
 | `just test-shacl-manifest --pgrdf` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/sparql/` | **hard gate** — SHACL-SPARQL through the pgRDF-native handler, matched against `expected.json` |
 | `just test-shacl-manifest --sparql` | `pgrdf.validate(g,g,'sparql',false)` | `fixtures/sparql/` | contract only — `conforms` is a real Boolean |
+| `just test-shacl-manifest --pgrdf --pending` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/sparql-pending/` | **none** — every result is printed, the run exits 0, and a pending test that passes is named |
 
 `--pgrdf` is the SHACL-SPARQL conformance gate: the fixtures under
 `fixtures/sparql/` run through pgRDF's own `sh:sparql` handler and the
@@ -167,12 +169,31 @@ shapes graph whose constraints the chosen mode does not evaluate.
 Vendoring under `fixtures/sparql/` is incremental; each sub-run gates
 only on the fixtures present in the directory.
 
+### SHACL-SPARQL: gated and pending
+
+The W3C suite has 23 SHACL-SPARQL tests. `node/sparql-001` is gated in
+`fixtures/sparql/`. The other 22 are vendored in
+`fixtures/sparql-pending/` (#189), in the same three-file layout, and
+CI measures them on every run with `--pgrdf --pending` without gating
+on them. When a pending test passes, it moves to `fixtures/sparql/`
+and is gated from then on. A pending test that fails names an engine
+gap; each gap is tracked in its own issue.
+
+Seven of the 23 expect `mf:result sht:Failure`: the validator must
+refuse the shapes graph, for example a `sh:select` that uses `MINUS`
+or pre-binds `$this` inside a nested `SELECT`. Their expected file is
+`{"failure":true}`. Such a test passes only when `validate` itself
+raises an error, after the loads succeeded. Under `--sparql`, whose
+contract is only that `conforms` is never null, a refusal and a
+Boolean verdict both pass.
+
 ## Runner
 
 ```bash
 bash tests/w3c-shacl/run.sh                   # Core, native (the gate)
 bash tests/w3c-shacl/run.sh --pgrdf           # SHACL-SPARQL, pgRDF-native (gate)
 bash tests/w3c-shacl/run.sh --sparql          # SHACL-SPARQL, upstream engine (contract)
+bash tests/w3c-shacl/run.sh --pgrdf --pending # SHACL-SPARQL not yet gated (measured, exits 0)
 bash tests/w3c-shacl/run.sh node-datatype-001 # one fixture
 ```
 
