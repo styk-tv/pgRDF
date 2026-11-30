@@ -6,6 +6,16 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ## [Unreleased]
 
+## [0.6.44] — 2026-11-30
+
+The W3C SHACL test suites now run in full:
+- **SHACL Core:** all 98 tests are gated in every validation mode.
+- **SHACL-SPARQL:** all 23 tests are in the repository. 10 are gated, and the
+  other 13 are measured on every CI run, each tied to an open issue.
+
+That measurement led to four fixes in SHACL-SPARQL and SPARQL. The SQL surface is
+unchanged: the upgrade from 0.6.43 changes only the version.
+
 ### Added
 
 - **W3C SHACL Core: all 98 tests are vendored and pass** (was 56), graded on
