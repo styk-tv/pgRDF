@@ -259,12 +259,19 @@ for name in "${tests[@]}"; do
 
   # `sht:Failure`: the W3C test expects the validator to refuse the
   # shapes graph (expected.json `{"failure":true}`). It passes when
-  # validate itself raised an error, after the loads succeeded. Under
-  # --sparql, whose contract is only that `conforms` is never null, a
-  # refusal and a Boolean verdict both pass.
+  # validate refused, after the loads succeeded: by raising an error
+  # (strict, the default), or in-band with `conforms: null` and an
+  # `error` field (#103: what strict => false returns for an engine
+  # failure; --sparql runs lenient). Under --sparql, whose contract is
+  # only that a verdict is never a bare null, a Boolean verdict passes
+  # too.
+  inband_err="$(printf '%s' "${jline}" | grep -oE '"error"[ ]*:[ ]*"[^"]*' | head -1 | sed -E 's/^"error"[ ]*:[ ]*"//')"
   if [ -f "${expected}" ] && grep -qE '"failure"[[:space:]]*:[[:space:]]*true' "${expected}"; then
     if printf '%s\n' "${raw}" | grep -qF "${VALIDATE_MARKER}" && [ -z "${jline}" ] && [ -n "${err}" ]; then
       printf '  \033[32mPASS\033[0m     %s  {"failure":true} (refused: %s)\n' "${name}" "${err}"
+      pass=$((pass + 1)); passed+=("${name}")
+    elif printf '%s' "${jline}" | grep -qE '"conforms"[ ]*:[ ]*null' && [ -n "${inband_err}" ]; then
+      printf '  \033[32mPASS\033[0m     %s  {"failure":true} (refused in-band: %s)\n' "${name}" "${inband_err}"
       pass=$((pass + 1)); passed+=("${name}")
     elif [ "${SPARQL_MODE}" -eq 1 ] && printf '%s' "${jline}" | grep -qE '"conforms"[ ]*:[ ]*(true|false)'; then
       printf '  \033[32mPASS\033[0m     %s  (sparql dispatch reached, not refused)\n' "${name}"

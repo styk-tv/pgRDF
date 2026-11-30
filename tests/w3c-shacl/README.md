@@ -205,10 +205,12 @@ is checked by then.
 Seven of the 23 expect `mf:result sht:Failure`: the validator must
 refuse the shapes graph, for example a `sh:select` that uses `MINUS`
 or pre-binds `$this` inside a nested `SELECT`. Their expected file is
-`{"failure":true}`. Such a test passes only when `validate` itself
-raises an error, after the loads succeeded. Under `--sparql`, whose
-contract is only that `conforms` is never null, a refusal and a
-Boolean verdict both pass.
+`{"failure":true}`. Such a test passes only when `validate` refuses
+after the loads succeeded. With the strict default, that means raising
+an error. With `strict => false`, which `--sparql` uses, it means the
+in-band form: `conforms: null` plus an `error` field. Under `--sparql`,
+whose contract is only that `conforms` is never a bare null, a Boolean
+verdict passes too.
 
 ## Runner
 
