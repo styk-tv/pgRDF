@@ -28,9 +28,9 @@ Every operation is a SQL function call.
 - **Update:** SPARQL 1.1 UPDATE, including graph management.
 - **Reason:** OWL 2 RL or RDFS materialization, stored beside the
   asserted data.
-- **Validate:** SHACL Core plus SHACL-SPARQL, with a JSONB report. 56
-  of the 98 W3C SHACL Core tests are run on every change and all pass,
-  graded on the `sh:conforms` verdict (the suite's partial compliance;
+- **Validate:** SHACL Core plus SHACL-SPARQL, with a JSONB report. All
+  98 W3C SHACL Core tests run in CI and pass, graded on the
+  `sh:conforms` verdict (the suite's partial compliance;
   full reports are not compared).
 - **Manage graphs:** inventory with stored counts (listing graphs does
   not read the triples), copy / move / drop, carving, write locks,

@@ -26,7 +26,7 @@ client (psql, psycopg, JDBC, node-postgres, pgx, …) already works.
 | Update | SPARQL 1.1 UPDATE: `INSERT` / `DELETE` `DATA` and `WHERE`, graph management | [03](03-querying.md#sparql-update) |
 | Reason | OWL 2 RL or RDFS materialization, stored beside your data | [04](04-reasoning.md) |
 | Manage graphs | inventory with stored counts, copy / move / clear / drop, carve subgraphs, write locks, integrity checks, a graph owner, and a record of every graph-level act with a feed for clients that poll it | [05](05-graphs.md) |
-| Validate | SHACL Core plus SHACL-SPARQL, returning a JSONB report; 56 of the 98 W3C SHACL Core tests, graded on `sh:conforms` | [06](06-validation-recipes.md) |
+| Validate | SHACL Core plus SHACL-SPARQL, returning a JSONB report; all 98 W3C SHACL Core tests pass, graded on `sh:conforms` | [06](06-validation-recipes.md) |
 | Identify and export | canonical graph digests (W3C RDFC-1.0), canonical N-Triples export, a portable manifest | [07](07-identity-and-export.md) |
 | Diagnose | typed SQLSTATE errors, per-query completeness, capability listing | [08](08-errors-and-diagnostics.md) |
 

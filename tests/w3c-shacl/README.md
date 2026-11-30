@@ -62,7 +62,7 @@ its W3C path: `node/and-001.ttl` → `node-and-001`,
 `validation-reports/shared.ttl` → `report-shared`.
 
 **Status:** all **98** W3C SHACL **Core** tests are vendored in
-`fixtures/core/` and gated in `native` mode.
+`fixtures/core/` and gated in `native` mode, and all 98 pass.
 A pass means pgRDF returns the same `sh:conforms` boolean as the
 test's W3C `mf:result` — what the W3C suite calls *partial
 compliance*. *Full compliance* (a validation report isomorphic to

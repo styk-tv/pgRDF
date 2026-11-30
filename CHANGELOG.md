@@ -6,6 +6,22 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **W3C SHACL Core: all 98 tests are vendored and pass** (was 56), graded on
+  the `sh:conforms` verdict, as before (#187). The 34 added single-file tests
+  use the existing split. Seven tests that name separate data and shapes files
+  run in a new two-file form of `tests/w3c-shacl/run.sh`: both files
+  unmodified, two graphs, `validate(data, shapes)`. `complex/shacl-shacl` names
+  one separate file as both graphs and runs in the one-graph form.
+
+### Fixed
+
+- The `META.json` description, which PGXN shows, said "W3C-conformant SHACL
+  Core validator (25/25)". It now states what is measured: all 98 Core tests
+  pass on the `sh:conforms` verdict. Stale counts in the W3C harness READMEs,
+  the CI step comment and the `Justfile` are corrected.
+
 ## [0.6.43] — 2026-11-29
 
 pgRDF builds on pgrx 0.20.1. PostgreSQL 19 builds and passes CI beside 18, and

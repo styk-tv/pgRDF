@@ -25,14 +25,13 @@ like any other data.
 An unknown mode is refused with `22023`.
 
 **Conformance, stated exactly.** The W3C SHACL test suite has 98 Core
-tests. 56 of them are vendored into pgRDF's repository and run on every
-change, and all 56 pass in `'native'` mode. A pass means `validate`
-returns the same `sh:conforms` verdict as the test expects, which the
-W3C suite calls *partial compliance*. Full compliance, a validation
-report that matches the expected one result for result, is not graded.
-55 of the 56 tests expect `conforms: false`, so a pass shows that the
-verdict agrees, not that every expected result was reported. The other
-42 Core tests are not part of that gate.
+tests. All 98 are vendored into pgRDF's repository and run in CI, and
+all 98 pass in `'native'` mode. A pass means `validate` returns the
+same `sh:conforms` verdict as the test expects, which the W3C suite
+calls *partial compliance*. Full compliance, a validation report that
+matches the expected one result for result, is not graded. 94 of the
+98 tests expect `conforms: false`, so a pass shows that the verdict
+agrees, not that every expected result was reported.
 `pgrdf.shacl_capability()` lists, feature by feature, what `validate`
 enforces.
 
