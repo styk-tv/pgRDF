@@ -2564,6 +2564,62 @@ ex:CourseTaughtByOneProfessor a sh:NodeShape ;
         }
     }
 
+    /// #168 — `'pgrdf'` unions the shacl crate's evaluator with pgRDF's own,
+    /// and each `sh:sparql` violation was reported twice: the halves format
+    /// `value` differently (`"Spain"@en` against `Spain`), and pgRDF's half
+    /// ignored the `?path` binding a node shape's query projects (SHACL
+    /// §5.3.1). One violation per shape here, so two results in all.
+    #[pg_test]
+    fn pgrdf_mode_reports_each_sparql_violation_once() {
+        let g: i64 = 8586;
+        load_one_graph(
+            g,
+            "@prefix sh: <http://www.w3.org/ns/shacl#> .
+             @prefix ex: <http://ex/> .
+             ex:N a sh:NodeShape ; sh:targetClass ex:Country ;
+               sh:sparql [ a sh:SPARQLConstraint ; sh:select
+                 \"SELECT $this ?value (<http://ex/germanLabel> AS ?path) WHERE { $this <http://ex/germanLabel> ?value . FILTER (!langMatches(lang(?value), 'de')) }\" ] .
+             ex:P a sh:PropertyShape ; sh:targetClass ex:Country ; sh:path ex:germanLabel ;
+               sh:sparql [ a sh:SPARQLConstraint ; sh:select
+                 \"SELECT $this ?value WHERE { $this $PATH ?value . FILTER (!langMatches(lang(?value), 'de')) }\" ] .
+             ex:valid a ex:Country ; ex:germanLabel \"Spanien\"@de .
+             ex:invalid a ex:Country ; ex:germanLabel \"Spain\"@en .",
+        );
+        let j = Spi::get_one::<pgrx::JsonB>(&format!(
+            "SELECT pgrdf.validate({g}, {g}, 'pgrdf', false)"
+        ))
+        .unwrap()
+        .unwrap();
+        let mut got: Vec<(String, String, String)> = j.0["results"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no results array: {}", j.0))
+            .iter()
+            .map(|r| {
+                let s = |k: &str| r[k].as_str().unwrap_or("null").to_string();
+                (s("focusNode"), s("sourceShape"), s("resultPath"))
+            })
+            .collect();
+        got.sort();
+        let germanlabel = "http://ex/germanLabel".to_string();
+        assert_eq!(
+            got,
+            vec![
+                (
+                    "http://ex/invalid".to_string(),
+                    "http://ex/N".to_string(),
+                    germanlabel.clone()
+                ),
+                (
+                    "http://ex/invalid".to_string(),
+                    "http://ex/P".to_string(),
+                    germanlabel
+                ),
+            ],
+            "one result per violation; full report: {}",
+            j.0
+        );
+    }
+
     /// `sh:deactivated true` turns the shape off for every focus node, in
     /// both modes.
     #[pg_test]
