@@ -95,12 +95,16 @@ ACCEPT="${ACCEPT:-0}"
 SPARQL_MODE=0
 PGRDF_MODE=0
 PENDING=0
+CORE=0
+MEASURE=0
 filter=""
 for arg in "$@"; do
   case "${arg}" in
     --sparql)  SPARQL_MODE=1 ;;
     --pgrdf)   PGRDF_MODE=1 ;;
     --pending) PENDING=1 ;;
+    --core)    CORE=1 ;;
+    --measure) MEASURE=1 ;;
     *)         filter="${arg}" ;;
   esac
 done
@@ -140,6 +144,27 @@ else
   MODE_ARG=""
   MODE_LABEL="native"
   FIX_DIR="${CORE_DIR}"
+fi
+
+# --core with --sparql or --pgrdf runs the W3C SHACL Core fixtures through
+# that mode, graded on the W3C `sh:conforms` exactly like the native gate:
+# strict default, no contract-only grading. It checks the claim that every
+# mode evaluates every Core component against the W3C suite itself.
+if [ "${CORE}" -eq 1 ]; then
+  FIX_DIR="${CORE_DIR}"
+  if [ "${SPARQL_MODE}" -eq 1 ]; then
+    MODE_ARG=", 'sparql'"
+    SPARQL_MODE=0
+    MODE_LABEL="sparql, core"
+  elif [ "${PGRDF_MODE}" -eq 1 ]; then
+    MODE_LABEL="pgrdf, core"
+  fi
+fi
+
+# --measure prints every result and always exits 0, naming the fixtures
+# that fail: a measurement, not yet a gate.
+if [ "${MEASURE}" -eq 1 ]; then
+  MODE_LABEL="${MODE_LABEL}, measured"
 fi
 
 # --pending measures the W3C tests that are vendored but not yet gated
@@ -371,6 +396,21 @@ if [ "${PENDING}" -eq 1 ]; then
   if [ "${#passed[@]}" -gt 0 ]; then
     printf 'pending tests that pass now (move to %s): %s\n' \
       "$(basename "${FIX_DIR%-pending}")" "${passed[*]}"
+  fi
+  exit 0
+fi
+if [ "${MEASURE}" -eq 1 ]; then
+  # Measured, not gated: name what failed so the measurement is readable
+  # from the summary alone.
+  declare -a failed=()
+  for t in "${tests[@]}"; do
+    case " ${passed[*]-} " in
+      *" ${t} "*) ;;
+      *) failed+=("${t}") ;;
+    esac
+  done
+  if [ "${#failed[@]}" -gt 0 ]; then
+    printf 'measured, not gated: failing fixtures: %s\n' "${failed[*]}"
   fi
   exit 0
 fi

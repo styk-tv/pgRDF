@@ -148,6 +148,8 @@ restored; the verdicts did not change.
 | `just test-shacl-manifest` | `pgrdf.validate(g,g)` — `'native'` | `fixtures/core/` | **hard gate** — every vendored Core fixture matches its W3C `sh:conforms` |
 | `just test-shacl-manifest --pgrdf` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/sparql/` | **hard gate** — SHACL-SPARQL through the pgRDF-native handler, matched against `expected.json` |
 | `just test-shacl-manifest --sparql` | `pgrdf.validate(g,g,'sparql',false)` | `fixtures/sparql/` | contract only — `conforms` is a real Boolean |
+| `just test-shacl-manifest --pgrdf --core --measure` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/core/` | **none** — the Core suite in `'pgrdf'` mode, graded on `sh:conforms`; exits 0 and names the failures |
+| `just test-shacl-manifest --sparql --core --measure` | `pgrdf.validate(g,g,'sparql')` | `fixtures/core/` | **none** — the same in `'sparql'` mode (strict default) |
 | `just test-shacl-manifest --pgrdf --pending` | `pgrdf.validate(g,g,'pgrdf')` | `fixtures/sparql-pending/` | **none** — every result is printed, the run exits 0, and a pending test that passes is named |
 
 `--pgrdf` is the SHACL-SPARQL conformance gate: the fixtures under
