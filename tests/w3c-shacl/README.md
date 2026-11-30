@@ -204,7 +204,7 @@ once-per-violation fix (#168):
 | `pre-binding/unsupported-sparql-001`, `-004` | `sht:Failure` | evaluated (`MINUS`, nested `SELECT`), `conforms true` | pending | #192 |
 | `pre-binding/pre-binding-001`, `-003`, `-004`, `-007` | `conforms false` | error: `empty BGP` | pending | #195 (`-007` then #196) |
 | `pre-binding/pre-binding-002` | `conforms false` | error: the `$this` pre-binding next to a `UNION` is refused (#114) | pending | #196 |
-| `pre-binding/shapesGraph-001` | `conforms false` | refused: `$shapesGraph` is not bound (before the refusal: a silent `conforms true`) | pending | #193 |
+| `pre-binding/shapesGraph-001` | `conforms false` | `conforms true`: `$shapesGraph` is not bound | pending | #193 |
 
 A refusal marked *incidentally* passes on the W3C criterion: the
 validator does report a failure, but the error it gives is not the

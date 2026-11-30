@@ -23,8 +23,8 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   that expect `sht:Failure` pass only when `validate` refuses the shapes graph.
   The fixes below for #190 and #194 moved 5 tests into the gated set. Gaps still
   open: SPARQL-based constraint components ignored, so `validate` reports
-  `conforms: true` (#191); the pre-binding rules not enforced (#192); `$PATH`,
-  `$shapesGraph` and `$currentShape` not substituted (#193); a group with no
+  `conforms: true` (#191); the pre-binding rules not enforced (#192);
+  `$shapesGraph` and `$currentShape` not bound (#193); a group with no
   triple pattern refused as `empty BGP` (#195); and the `$this` pre-binding
   refused next to a `UNION` (#196).
 - **SHACL-SPARQL: `sh:prefixes` is applied in `'pgrdf'` mode** (#190). The
@@ -37,12 +37,6 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   written as a SPARQL property path. Left as written, it was a variable that
   matched every predicate of the focus node, so valid data could be reported
   (for example an `rdf:type` IRI failing an `isLiteral` test).
-- **SHACL-SPARQL: a `sh:select` using `$shapesGraph` or `$currentShape` is
-  refused in `'pgrdf'` mode** (#193). pgRDF does not bind these optional
-  pre-bound variables (SHACL §5.2.2). Evaluated unbound, such a constraint
-  silently dropped rows and passed data it rejects. It now raises under the
-  strict default, or reports `conforms: null` with an `error` under
-  `strict => false`.
 - **SPARQL: `langMatches` in `FILTER`** (#194), with RFC 4647 basic filtering:
   `"*"` matches any language-tagged literal; any other range matches a tag that
   equals it or starts with it followed by `-`, ignoring case. It was refused

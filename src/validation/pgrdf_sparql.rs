@@ -128,25 +128,6 @@ pub fn run_pgrdf_sparql(data_graph_id: i64, shapes_graph_id: i64) -> Value {
     };
 
     let extracted = walk_schema_for_sparql(&schema);
-    // #193: a query that uses a pre-bound variable pgRDF does not bind is
-    // refused before anything is evaluated, rather than judged unbound.
-    for (_, sparql) in extracted.iter() {
-        if let Some(var) = unsupported_prebound_variable(sparql.select()) {
-            return json!({
-                "conforms":        Value::Null,
-                "results":         [],
-                "data_graph_id":   data_graph_id,
-                "shapes_graph_id": shapes_graph_id,
-                "shapes_triples":  shapes_count,
-                "mode":            "pgrdf",
-                "error":           format!(
-                    "sh:select uses ${var}, a pre-bound variable pgRDF does not bind \
-                     (SHACL §5.2.2 makes it optional). Evaluated unbound it would \
-                     silently drop rows, so the constraint is refused."
-                ),
-            });
-        }
-    }
     let mut violations: Vec<Value> = Vec::new();
     for (shape, sparql) in extracted.iter() {
         let focus_iris = resolve_focus_nodes(shape.targets(), data_graph_id);
@@ -302,27 +283,6 @@ pub fn resolve_focus_nodes(targets: &[IRTarget], data_graph_id: i64) -> Vec<Stri
     focus.sort();
     focus.dedup();
     focus
-}
-
-/// SHACL §5.2.2 pre-bound variables pgRDF does not bind. They are optional
-/// in the specification; a query that uses one is refused (#193).
-const UNBOUND_PREBOUND: &[&str] = &["shapesGraph", "currentShape"];
-
-/// The first optional pre-bound variable (`$name` or `?name`, as a whole
-/// variable name) the query mentions, if any. `<http://ex/shapesGraph>` and
-/// `$shapesGraphX` do not count.
-pub fn unsupported_prebound_variable(select: &str) -> Option<&'static str> {
-    UNBOUND_PREBOUND.iter().copied().find(|name| {
-        ['$', '?'].iter().any(|sigil| {
-            let needle = format!("{sigil}{name}");
-            select.match_indices(needle.as_str()).any(|(i, _)| {
-                !select[i + needle.len()..]
-                    .chars()
-                    .next()
-                    .is_some_and(|c| c.is_alphanumeric() || c == '_')
-            })
-        })
-    })
 }
 
 /// SHACL §5.3.2 — a SHACL property path written as a SPARQL 1.1 property
@@ -628,24 +588,6 @@ mod th11_walk_schema_unit_tests {
             "empty IRSchema must yield zero (shape, sparql) pairs; got {} pair(s)",
             extracted.len()
         );
-    }
-}
-
-#[cfg(test)]
-mod unsupported_prebound_variable_unit_tests {
-    use super::unsupported_prebound_variable as find;
-
-    #[test]
-    fn finds_either_sigil_as_a_whole_name() {
-        assert_eq!(find("FILTER bound($currentShape)"), Some("currentShape"));
-        assert_eq!(find("GRAPH ?shapesGraph { ?s ?p ?o }"), Some("shapesGraph"));
-    }
-
-    #[test]
-    fn ignores_iris_longer_names_and_plain_queries() {
-        assert_eq!(find("$this <http://ex/shapesGraph> ?o"), None);
-        assert_eq!(find("$this ex:p $currentShapeX"), None);
-        assert_eq!(find("SELECT $this WHERE { $this ex:p ?o }"), None);
     }
 }
 

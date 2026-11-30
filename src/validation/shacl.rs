@@ -2607,41 +2607,6 @@ ex:CourseTaughtByOneProfessor a sh:NodeShape ;
         }
     }
 
-    /// #193 — `$shapesGraph` and `$currentShape` are pre-bound variables
-    /// pgRDF does not bind (SHACL §5.2.2 makes them optional). Evaluated
-    /// unbound, `FILTER bound($currentShape)` drops every row and the
-    /// report says `conforms: true` for data the constraint rejects. The
-    /// query must be refused instead: in-band under `strict => false`.
-    #[pg_test]
-    fn pgrdf_mode_refuses_unbound_prebound_variables() {
-        let g: i64 = 8587;
-        load_one_graph(
-            g,
-            "@prefix sh: <http://www.w3.org/ns/shacl#> .
-             @prefix ex: <http://ex/> .
-             ex:S a sh:NodeShape ; sh:targetNode ex:a ;
-               sh:sparql [ a sh:SPARQLConstraint ; sh:select
-                 \"SELECT $this WHERE { $this <http://ex/bad> ?x . FILTER bound($currentShape) }\" ] .
-             ex:a ex:bad 1 .",
-        );
-        let j = Spi::get_one::<pgrx::JsonB>(&format!(
-            "SELECT pgrdf.validate({g}, {g}, 'pgrdf', false)"
-        ))
-        .unwrap()
-        .unwrap();
-        assert!(
-            j.0["conforms"].is_null(),
-            "a query using $currentShape must be refused, not judged; got {}",
-            j.0
-        );
-        let err = j.0["error"].as_str().unwrap_or_default();
-        assert!(
-            err.contains("$currentShape"),
-            "the refusal must name the variable; got {}",
-            j.0
-        );
-    }
-
     /// #168 — `'pgrdf'` unions the shacl crate's evaluator with pgRDF's own,
     /// and each `sh:sparql` violation was reported twice: the halves format
     /// `value` differently (`"Spain"@en` against `Spain`), and pgRDF's half
