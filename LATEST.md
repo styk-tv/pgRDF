@@ -3,54 +3,54 @@
   successful oci-publish.yml run AND after SLSA Build Provenance v1
   attestations have been verified against every GHCR digest below. Do NOT edit
   by hand — the next workflow run will overwrite your changes. Last refresh:
-  2026-11-29 13:42:04Z (version: v0.6.42).
+  2026-11-30 02:57:57Z (version: v0.6.43).
 -->
 
 # pgRDF — latest published artifacts
 
 One publishable surface ships from this repo: the PostgreSQL **extension** (oras-pulled OCI artifact). This file tracks the current release for **PostgreSQL 18** on x86-64 and arm64. The [Repo packages view](https://github.com/styk-tv/pgRDF/pkgs/container/pgrdf-bundle) shows everything currently published.
 
-## pgRDF extension — `v0.6.42` (PostgreSQL 18)
+## pgRDF extension — `v0.6.43` (PostgreSQL 18)
 
 Every digest below carries a verifiable SLSA Build Provenance v1 attestation.
 
-`oras pull ghcr.io/styk-tv/pgrdf-bundle:0.6.42-pg18-<arch>` → drop `lib/pgrdf.so` + `share/extension/{pgrdf.control, pgrdf--0.6.42.sql}` next to your `postgres:18` install.
+`oras pull ghcr.io/styk-tv/pgrdf-bundle:0.6.43-pg18-<arch>` → drop `lib/pgrdf.so` + `share/extension/{pgrdf.control, pgrdf--0.6.43.sql}` next to your `postgres:18` install.
 
 | arch  | Pull URI                                             | Also tagged | Digest                                                                  | Created (UTC)       |
 |-------|------------------------------------------------------|-------------|-------------------------------------------------------------------------|---------------------|
-| amd64 | `ghcr.io/styk-tv/pgrdf-bundle:0.6.42-pg18-amd64`     | —           | `sha256:1227f0c9537cad8f2229ddbfd4f8acdb221cc24eef430609733eefa65a3d4ea8` | 2026-11-29 13:41:05 |
-| arm64 | `ghcr.io/styk-tv/pgrdf-bundle:0.6.42-pg18-arm64`     | —           | `sha256:4592f71eae8a74da3e88948b4c39d3037775a8cc0937c2c8e7b21eb63b56cb7e` | 2026-11-29 13:41:03 |
+| amd64 | `ghcr.io/styk-tv/pgrdf-bundle:0.6.43-pg18-amd64`     | —           | `sha256:0b17193232540298a5102d64361d0e246c55eddc4aafe9202adc56ab6a806e64` | 2026-11-30 02:56:44 |
+| arm64 | `ghcr.io/styk-tv/pgrdf-bundle:0.6.43-pg18-arm64`     | —           | `sha256:b0714ca8ba966b76e73d443e8e9f36c1785541cfc354ed209096e4a0949b125f` | 2026-11-30 02:56:41 |
 
 |                       |                                                                                                |
 |-----------------------|------------------------------------------------------------------------------------------------|
 | Artifact type         | `application/vnd.styk.pgrdf.bundle.v1+tar`                                                     |
-| Aggregate index       | `ghcr.io/styk-tv/pgrdf-bundle:0.6.42` (also tagged `v0.6.42`)                                  |
-| Aggregate digest      | `sha256:5aa8dc8f064720840e38d89b544cecca24e9a2bd01cc1b24e4409f17e33b328c` |
+| Aggregate index       | `ghcr.io/styk-tv/pgrdf-bundle:0.6.43` (also tagged `v0.6.43`)                                  |
+| Aggregate digest      | `sha256:13d24c67248fdae48825e43c41f21768207c75d0aa990fc186a3039981463286` |
 | Provenance            | SLSA Build Provenance v1, Sigstore-backed, pushed as OCI referrer                              |
-| Built by              | [Workflow run](https://github.com/styk-tv/pgRDF/actions/runs/46268169451)                                                                                |
-| Built from commit     | [`3e3e30ee69e9`](https://github.com/styk-tv/pgRDF/commit/3e3e30ee69e932e427d3eb74ebe5a6dd7a112077)                                                                              |
-| Verify (CLI)          | `gh attestation verify oci://ghcr.io/styk-tv/pgrdf-bundle:0.6.42 --repo styk-tv/pgRDF`         |
-| Release notes         | https://github.com/styk-tv/pgRDF/releases/tag/v0.6.42                                          |
-| Tarball mirror        | https://github.com/styk-tv/pgRDF/releases/tag/v0.6.42                                          |
+| Built by              | [Workflow run](https://github.com/styk-tv/pgRDF/actions/runs/46343035620)                                                                                |
+| Built from commit     | [`ba742eab33a7`](https://github.com/styk-tv/pgRDF/commit/ba742eab33a7c04a813c4104cac380ca8f71c4a1)                                                                              |
+| Verify (CLI)          | `gh attestation verify oci://ghcr.io/styk-tv/pgrdf-bundle:0.6.43 --repo styk-tv/pgRDF`         |
+| Release notes         | https://github.com/styk-tv/pgRDF/releases/tag/v0.6.43                                          |
+| Tarball mirror        | https://github.com/styk-tv/pgRDF/releases/tag/v0.6.43                                          |
 | Repo packages view    | https://github.com/styk-tv/pgRDF/pkgs/container/pgrdf-bundle                                   |
 
 ## Verifying any artifact above
 
 ```sh
 # Aggregate index (multi-arch)
-gh attestation verify oci://ghcr.io/styk-tv/pgrdf-bundle:0.6.42 \
+gh attestation verify oci://ghcr.io/styk-tv/pgrdf-bundle:0.6.43 \
   --repo styk-tv/pgRDF
 
 # A specific PG×arch leaf
-gh attestation verify oci://ghcr.io/styk-tv/pgrdf-bundle:0.6.42-pg18-amd64 \
+gh attestation verify oci://ghcr.io/styk-tv/pgrdf-bundle:0.6.43-pg18-amd64 \
   --repo styk-tv/pgRDF
 ```
 
-A successful verify means: signed by GitHub's Fulcio CA against the OIDC token of the v0.6.42 `oci-publish` workflow run, recorded in Sigstore's Rekor transparency log, subject digest matches the pulled artifact.
+A successful verify means: signed by GitHub's Fulcio CA against the OIDC token of the v0.6.43 `oci-publish` workflow run, recorded in Sigstore's Rekor transparency log, subject digest matches the pulled artifact.
 
 ## Pin policy
 
-- There is **no `latest` synonym** on the extension OCI artifact — pin by `pg`×`arch` explicitly (e.g. `0.6.42-pg18-amd64`).
+- There is **no `latest` synonym** on the extension OCI artifact — pin by `pg`×`arch` explicitly (e.g. `0.6.43-pg18-amd64`).
 - Tagged versions are immutable on GHCR.
 - The aggregate `vX.Y.Z` / `X.Y.Z` index references the per-arch leaves for that release; pull it to let your client pick.
 - Do not consider an artifact "shipped" if its digest does not verify under `gh attestation verify`.
