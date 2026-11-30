@@ -140,6 +140,13 @@ else
   FIX_DIR="${CORE_DIR}"
 fi
 
+# Two fixture forms:
+#   <name>.ttl                       one graph, validated against itself
+#                                    (the W3C test names `<>` — the file
+#                                    itself — as data and shapes graph)
+#   <name>.data.ttl + .shapes.ttl    two graphs, `validate(data, shapes)`
+#                                    (the W3C test names two separate
+#                                    files; both are vendored unmodified)
 declare -a tests=()
 for ttl in "${FIX_DIR}"/*.ttl; do
   [ -f "${ttl}" ] || continue
@@ -148,9 +155,11 @@ for ttl in "${FIX_DIR}"/*.ttl; do
   # W3C source files (kept for provenance + hand-deriving expected
   # from their `mf:result` block). They root the manifest at the
   # empty relative IRI `<>` which oxttl rejects without a base; the
-  # harness loads the `<name>.ttl` data+shapes split instead.
+  # harness loads the `<name>.ttl` data+shapes split instead. A
+  # two-file fixture is listed once, by its `.data.ttl`.
   case "${name}" in
-    *.w3c) continue ;;
+    *.w3c|*.shapes) continue ;;
+    *.data) name="${name%.data}" ;;
   esac
   if [ -z "${filter}" ] || [ "${name}" = "${filter}" ]; then
     tests+=("${name}")
@@ -171,20 +180,32 @@ graph_id_for() {
   echo "12${hash}"
 }
 
-# Load one fixture into a fresh extension + graph and return the
-# `pgrdf.validate` JSONB on stdout (one line).
-run_one() {
-  local ttl="$1" gid="$2"
-  local content content_esc sql
+# SQL that loads one Turtle file into graph <gid>.
+load_sql() {
+  local ttl="$1" gid="$2" content content_esc
   content="$(< "${ttl}")"
   content_esc="${content//\'/\'\'}"
+  printf '%s\n' "SELECT pgrdf.add_graph(${gid});"
+  printf '%s\n' "SELECT pgrdf.parse_turtle('${content_esc}', ${gid});"
+}
+
+# Load one fixture into a fresh extension and return the
+# `pgrdf.validate` JSONB on stdout (one line). With a shapes file the
+# data and shapes go into two graphs; without one, one graph is both.
+run_one() {
+  local data_ttl="$1" gid="$2" shapes_ttl="${3:-}" sgid="${4:-}"
+  local sql
   sql=$'DROP EXTENSION IF EXISTS pgrdf CASCADE;\n'
   sql+=$'CREATE EXTENSION pgrdf;\n'
   sql+=$'SELECT pgrdf.shmem_reset();\n'
   sql+=$'SELECT pgrdf.plan_cache_clear();\n'
-  sql+="SELECT pgrdf.add_graph(${gid});"$'\n'
-  sql+="SELECT pgrdf.parse_turtle('${content_esc}', ${gid});"$'\n'
-  sql+="SELECT pgrdf.validate(${gid}, ${gid}${MODE_ARG})::text;"$'\n'
+  sql+="$(load_sql "${data_ttl}" "${gid}")"$'\n'
+  if [ -n "${shapes_ttl}" ]; then
+    sql+="$(load_sql "${shapes_ttl}" "${sgid}")"$'\n'
+  else
+    sgid="${gid}"
+  fi
+  sql+="SELECT pgrdf.validate(${gid}, ${sgid}${MODE_ARG})::text;"$'\n'
   "${RUNTIME}" exec -i "${CONTAINER}" \
     psql -U "${PSQL_USER}" -d "${PSQL_DB}" \
     -X -A -t -q -v ON_ERROR_STOP=1 <<<"${sql}"
@@ -195,11 +216,21 @@ fail=0
 baselined=0
 
 for name in "${tests[@]}"; do
-  ttl="${FIX_DIR}/${name}.ttl"
   expected="${FIX_DIR}/${name}.expected.json"
   gid="$(graph_id_for "${name}")"
 
-  raw="$(run_one "${ttl}" "${gid}")"
+  if [ -f "${FIX_DIR}/${name}.data.ttl" ]; then
+    if [ ! -f "${FIX_DIR}/${name}.shapes.ttl" ]; then
+      printf '  \033[31mFAIL\033[0m     %s  (%s.data.ttl has no %s.shapes.ttl)\n' "${name}" "${name}" "${name}"
+      fail=$((fail + 1))
+      continue
+    fi
+    sgid="$(graph_id_for "${name}.shapes")"
+    [ "${sgid}" != "${gid}" ] || sgid=$((gid + 1))
+    raw="$(run_one "${FIX_DIR}/${name}.data.ttl" "${gid}" "${FIX_DIR}/${name}.shapes.ttl" "${sgid}")"
+  else
+    raw="$(run_one "${FIX_DIR}/${name}.ttl" "${gid}")"
+  fi
   # Keep only the JSON object the validate() call emits (last `{…}`
   # line; the leading rows are add_graph / parse_turtle returns).
   jline="$(printf '%s\n' "${raw}" | grep -E '^\{' | tail -1)"

@@ -12,7 +12,7 @@ covered by pgRDF's license; the W3C terms below apply to them.
 | Repository | <https://github.com/w3c/data-shapes>, branch `gh-pages` |
 | Commit | `eacdef4528d66ee116f0ac9118d968c5717c7233` |
 | Directories | `data-shapes-test-suite/tests/core/` (→ `core/`) and `data-shapes-test-suite/tests/sparql/node/` (→ `sparql/`) |
-| Retrieved | 2026-11-24 |
+| Retrieved | 2026-11-24; the last 42 Core tests on 2026-11-30, from the same commit |
 
 At that commit the files under `tests/core/` were last changed upstream
 on 2019-03-31.
@@ -23,7 +23,12 @@ on 2019-03-31.
 |---|---|
 | `<name>.w3c.ttl` | The W3C test file, **unmodified** — byte-identical to the file at the commit above, line endings included. |
 | `<name>.ttl` | The same file with exactly two top-level statements removed: the `<>` `mf:Manifest` statement and the `<test>` `sht:Validate` entry (with the expected report nested in it). Every other statement is kept as it is. This is the only modification. In `core/` the line endings are kept; in `sparql/` the split uses LF. |
+| `<name>.data.ttl`, `<name>.shapes.ttl` | For a test whose entry names separate data and shapes files (`sht:dataGraph <x-data.ttl>`, `sht:shapesGraph <x-shapes.ttl>`): those two W3C files, **unmodified**. Such a test has no `<name>.ttl`. |
 | `<name>.expected.json` | Written for pgRDF's harness: `{"conforms":…}`, the `sh:conforms` value read from the entry's `mf:result` in the W3C file. Not a W3C file. |
+
+One test differs: `complex/shacl-shacl` names a single separate file,
+`shacl-shacl-data-shapes.ttl`, as both its data and its shapes graph.
+Its `complex-shacl-shacl.ttl` is that file, **unmodified**, not a split.
 
 The manifest is removed because the suite roots it at the empty relative
 IRI `<>`, which needs a base IRI to parse; the validator does not use it.
@@ -38,12 +43,14 @@ Fixture names map to upstream paths as follows:
 | `target-` | `tests/core/targets/` | `target-targetClass-001` ← `targets/targetClass-001.ttl` |
 | `misc-` | `tests/core/misc/` | `misc-severity-001` ← `misc/severity-001.ttl` |
 | `complex-` | `tests/core/complex/` | `complex-personexample` ← `complex/personexample.ttl` |
+| `report-` | `tests/core/validation-reports/` | `report-shared` ← `validation-reports/shared.ttl` (+ `shared-data.ttl`, `shared-shapes.ttl`) |
 | `node-sparql-` (in `sparql/`) | `tests/sparql/node/` | `node-sparql-001` ← `sparql/node/sparql-001.ttl` |
 
 All `*.w3c.ttl` files here — the 25 Core fixtures and the one
-SHACL-SPARQL fixture vendored before this notice was written, and the
-31 Core fixtures added with it — were compared with the commit above and
-are byte-identical to it.
+SHACL-SPARQL fixture vendored before this notice was written, the
+31 Core fixtures added with it, and the last 42 Core fixtures — were
+compared with the commit above and are byte-identical to it, as are
+the `*.data.ttl` and `*.shapes.ttl` files and `complex-shacl-shacl.ttl`.
 
 ## License
 
@@ -77,7 +84,7 @@ Notice of modification, as the license requires:
 > https://www.w3.org/copyright/software-license-2023/
 
 The modification is the manifest removal described above, in the
-`<name>.ttl` files only.
+split `<name>.ttl` files only.
 
 Full text of the license notice (W3C Software and Document License, 2023
 version, <https://www.w3.org/copyright/software-license-2023/>):

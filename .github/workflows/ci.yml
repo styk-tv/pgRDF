@@ -304,8 +304,11 @@ jobs:
         # v0.5-FUTURE §6 — a vendored, hermetic subset of the W3C
         # data-shapes-test-suite SHACL Core tests (checked in, never
         # fetched at test time). REAL gate (no continue-on-error /
-        # if:false): the Core suite is a genuine full-pass (25/25)
-        # on the W3C sh:conforms invariant, no exclusion. (The
+        # if:false): every vendored Core fixture must match its W3C
+        # sh:conforms verdict, no exclusion. All 98 of the suite's
+        # Core tests are vendored (#187); the eight whose data and
+        # shapes are separate files run in the harness's two-file
+        # form. (The
         # earlier "prop-nodeKind-001 excluded for an upstream
         # sh:nodeKind bug" claim was a G3 unverified assumption — the
         # fixture had been committed straight into fixtures/excluded/
