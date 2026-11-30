@@ -6,6 +6,21 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ## [Unreleased]
 
+### Security
+
+- **Build inputs are pinned (#198).** Nothing here changes the extension itself.
+  - Each image is pinned by digest: the builder and export bases, the BuildKit front end, and the
+    `postgres:18-trixie` that the release gate and the smoke test boot.
+  - Each GitHub Action is pinned to the commit its tag pointed to.
+  - The release `MANIFEST.json` gains `platform.build_base_digest`, read from the Containerfile the
+    release was built with.
+  - Each leaf gains the annotations `org.opencontainers.image.base.digest` and
+    `io.styk.pgrdf.build-base.digest`. Existing fields and annotations keep their values.
+- **Dependency audit in CI (#198).** `cargo audit` runs on every pull request, on pushes to `main`
+  and weekly. It fails on any RustSec vulnerability not listed in `.cargo/audit.toml`.
+  - Two `quick-xml` advisories are listed there until upstream releases can fix them (#199).
+  - `scripts/check-pins.sh` fails CI when an action or a base image is not pinned.
+
 ## [0.6.44] — 2026-11-30
 
 The W3C SHACL test suites now run in full:
