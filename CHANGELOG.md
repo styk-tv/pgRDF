@@ -23,6 +23,11 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   reports `conforms: true` (#191); the pre-binding rules not enforced (#192);
   `$PATH`, `$shapesGraph` and `$currentShape` not substituted (#193); and
   `langMatches` not translatable in FILTER (#194).
+- **SHACL-SPARQL: `sh:prefixes` is applied in `'pgrdf'` mode** (#190). The
+  prefixes a constraint declares through `sh:prefixes` / `sh:declare`, including
+  those reached through `owl:imports`, are now written as `PREFIX` lines in
+  front of its `sh:select`. Before, every such query failed with
+  `Prefix not found`.
 - **SPARQL: `langMatches` in `FILTER`** (#194), with RFC 4647 basic filtering:
   `"*"` matches any language-tagged literal; any other range matches a tag that
   equals it or starts with it followed by `-`, ignoring case. It was refused

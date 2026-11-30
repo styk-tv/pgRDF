@@ -131,8 +131,18 @@ pub fn run_pgrdf_sparql(data_graph_id: i64, shapes_graph_id: i64) -> Value {
     let mut violations: Vec<Value> = Vec::new();
     for (shape, sparql) in extracted.iter() {
         let focus_iris = resolve_focus_nodes(shape.targets(), data_graph_id);
+        let prologue = prefix_prologue(
+            sparql
+                .prefixes()
+                .into_iter()
+                .flat_map(|pm| pm.iter())
+                .map(|(alias, iri)| (alias.as_str(), iri.as_str())),
+        );
         for focus_iri in &focus_iris {
-            let substituted = substitute_this(sparql.select(), focus_iri);
+            // The prologue goes in front AFTER substitution: substitute_this
+            // injects the pre-binding after the first `WHERE`, and a
+            // namespace IRI in the prologue may contain that word.
+            let substituted = format!("{prologue}{}", substitute_this(sparql.select(), focus_iri));
             for row in call_pgrdf_sparql_spi(&substituted) {
                 violations.push(build_violation(shape, sparql, focus_iri, &row));
             }
@@ -266,6 +276,24 @@ pub fn resolve_focus_nodes(targets: &[IRTarget], data_graph_id: i64) -> Vec<Stri
     focus.sort();
     focus.dedup();
     focus
+}
+
+/// SHACL §5.2.1 — the `PREFIX` declarations a SPARQL-based constraint
+/// receives through `sh:prefixes`, one line per `(prefix, namespace)`
+/// pair. The shacl crate already collects the pairs into
+/// `BasicSparql::prefixes()`, following `sh:declare` and the
+/// `owl:imports` of the declaring nodes. Before #190 they were dropped,
+/// and every query that used one failed with `Prefix not found`.
+pub fn prefix_prologue<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+    let mut out = String::new();
+    for (prefix, namespace) in pairs {
+        out.push_str("PREFIX ");
+        out.push_str(prefix);
+        out.push_str(": <");
+        out.push_str(namespace);
+        out.push_str(">\n");
+    }
+    out
 }
 
 /// TH-9 — Rewrite a `$this`-bearing SHACL-SPARQL constraint into a
@@ -528,6 +556,46 @@ mod th11_walk_schema_unit_tests {
             extracted.is_empty(),
             "empty IRSchema must yield zero (shape, sparql) pairs; got {} pair(s)",
             extracted.len()
+        );
+    }
+}
+
+#[cfg(test)]
+mod prefix_prologue_unit_tests {
+    use super::{prefix_prologue, substitute_this};
+
+    #[test]
+    fn no_prefixes_yield_an_empty_prologue() {
+        assert_eq!(prefix_prologue(std::iter::empty()), "");
+    }
+
+    #[test]
+    fn each_pair_becomes_one_prefix_line_in_order() {
+        let got = prefix_prologue([
+            ("ex", "http://example.org/ns#"),
+            ("test", "http://test.com/ns#"),
+        ]);
+        assert_eq!(
+            got,
+            "PREFIX ex: <http://example.org/ns#>\nPREFIX test: <http://test.com/ns#>\n"
+        );
+    }
+
+    /// The prologue is prepended after substitution, so a namespace that
+    /// contains "where" cannot attract the `$this` pre-binding.
+    #[test]
+    fn a_namespace_containing_where_does_not_move_the_prebinding() {
+        let prologue = prefix_prologue([("w", "http://example.org/somewhere#")]);
+        let query = format!(
+            "{prologue}{}",
+            substitute_this(
+                "SELECT $this WHERE { $this w:p ?o }",
+                "http://example.org/x"
+            )
+        );
+        assert!(
+            query.starts_with("PREFIX w: <http://example.org/somewhere#>\nSELECT ?_pgrdf_this WHERE { VALUES ?_pgrdf_this { <http://example.org/x> }"),
+            "pre-binding must follow the query's own WHERE; got: {query}"
         );
     }
 }
