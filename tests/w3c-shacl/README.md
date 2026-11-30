@@ -169,8 +169,11 @@ upstream stub, so `'sparql'` returned `conforms:null`) was resolved by
 so this sub-run does **not** compare against the W3C verdict. It
 asserts only the pgRDF-side contract: the call completes and
 `conforms` is `true` or `false`, not JSON `null`. It passes
-`strict => false` because the default fail-closed guard refuses a
-shapes graph whose constraints the chosen mode does not evaluate.
+`strict => false`. That was needed while the fail-closed guard
+refused `sh:sparql` under `'sparql'`. Since 0.6.35 the guard has
+nothing to refuse there, and `strict => false` only selects the
+in-band report form for an engine failure (`conforms: null` plus
+`error`, #103).
 
 Vendoring under `fixtures/sparql/` is incremental; each sub-run gates
 only on the fixtures present in the directory.

@@ -133,10 +133,10 @@ if [ "${PGRDF_MODE}" -eq 1 ]; then
 elif [ "${SPARQL_MODE}" -eq 1 ]; then
   # strict => false. This sub-run asserts the pgRDF-side CONTRACT — that
   # dispatch reaches the engine and `conforms` is a real Boolean — not
-  # that the constraint was evaluated. `sh:sparql` is unevaluated under
-  # 'sparql' (E-014), so the fail-closed guard refuses it by design.
-  # Refusing is correct and is covered elsewhere; this sub-run opts out
-  # so it keeps testing the thing it was written to test.
+  # the W3C verdict. strict => false was needed while the fail-closed
+  # guard refused `sh:sparql` under 'sparql'; since 0.6.35 that table is
+  # empty, and the flag only selects the in-band report form for an
+  # engine failure (`conforms: null` plus `error`, #103).
   MODE_ARG=", 'sparql', false"
   MODE_LABEL="sparql"
   FIX_DIR="${SPARQL_DIR}"
