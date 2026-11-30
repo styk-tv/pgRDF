@@ -528,10 +528,15 @@ fn build_violation(shape: &IRShape, sparql: &BasicSparql, focus_iri: &str, row: 
         Object::BlankNode(label) => Value::String(format!("_:{label}")),
         _ => Value::Null,
     };
-    let result_path = match shape.path() {
-        Some(SHACLPath::Predicate { pred }) => Value::String(pred.as_str().to_string()),
-        Some(other) => Value::String(format!("{other}")),
-        None => Value::Null,
+    // SHACL §5.3.1: a `?path` the solution binds is the result path;
+    // otherwise the owning shape's path, if it has one (property shape).
+    // Ignoring the binding made this half disagree with the shacl crate's
+    // on every node-shape query that projects `?path` (#168).
+    let result_path = match (row.get("path"), shape.path()) {
+        (Some(Value::String(p)), _) => Value::String(p.clone()),
+        (_, Some(SHACLPath::Predicate { pred })) => Value::String(pred.as_str().to_string()),
+        (_, Some(other)) => Value::String(format!("{other}")),
+        (_, None) => Value::Null,
     };
     let result_message = sparql
         .message()

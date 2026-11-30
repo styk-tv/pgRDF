@@ -318,15 +318,21 @@ const SH_SPARQL_CC: &str = "http://www.w3.org/ns/shacl#SPARQLConstraintComponent
 /// leaves it null, the other falls back to the focus node. Everything else
 /// matches. So a SPARQL-constraint result also counts as present when it
 /// agrees on focus node, path, source shape and component, and the two values
-/// are *compatible* — equal, or one of them null.
+/// are *compatible* — equal, or one of them null, or the same term written two
+/// ways (#168): the shacl crate writes a literal value in N-Triples form
+/// (`"Spain"@en`), while pgRDF's half has only the lexical form `pgrdf.sparql`
+/// returns (`Spain`).
 ///
 /// Deliberately narrow in three ways, because a wrong dedupe hides real
 /// violations:
 /// * only `sh:SPARQLConstraintComponent` results are compared this way; core
 ///   constraint results must still match exactly.
-/// * two results with DIFFERENT non-null values are never merged, which is
-///   what keeps genuinely distinct violations on one focus node apart (the
-///   same professor colliding on two different courses, say).
+/// * two results with DIFFERENT values are never merged, which is what keeps
+///   genuinely distinct violations on one focus node apart (the same
+///   professor colliding on two different courses, say). Two quoted literals
+///   with the same lexical form but different tags or datatypes are
+///   different values; only a quoted and an unquoted form are compared by
+///   lexical form.
 /// * the message and severity must match too.
 fn sparql_result_already_present(existing: &[Value], candidate: &Value) -> bool {
     fn cc(v: &Value) -> Option<&str> {
@@ -347,9 +353,26 @@ fn sparql_result_already_present(existing: &[Value], candidate: &Value) -> bool 
             && f(e, "resultSeverity") == f(candidate, "resultSeverity")
             && {
                 let (a, b) = (f(e, "value"), f(candidate, "value"));
-                a == b || a.is_null() || b.is_null()
+                a == b || a.is_null() || b.is_null() || same_term_written_two_ways(&a, &b)
             }
     })
+}
+
+/// True when one value is a literal in N-Triples form (`"Spain"@en`,
+/// `"5"^^<…>`) and the other is that literal's bare lexical form (`Spain`).
+fn same_term_written_two_ways(a: &Value, b: &Value) -> bool {
+    fn lexical(s: &str) -> Option<&str> {
+        let rest = s.strip_prefix('"')?;
+        rest.rfind('"').map(|end| &rest[..end])
+    }
+    match (a.as_str(), b.as_str()) {
+        (Some(x), Some(y)) => match (lexical(x), lexical(y)) {
+            (Some(lx), None) => lx == y,
+            (None, Some(ly)) => x == ly,
+            _ => false,
+        },
+        _ => false,
+    }
 }
 
 /// Validate a data graph against a shapes graph and report.
@@ -2304,6 +2327,26 @@ ex:CourseTaughtByOneProfessor a sh:NodeShape ;
             &set(&[MIN]),
             "<http://www.w3.org/ns/shacl#NodeShape> <http://www.w3.org/2000/01/rdf-schema#Class>"
         ));
+    }
+
+    /// #168: a literal in N-Triples form and its bare lexical form are one
+    /// value; two different values, or two quoted literals that differ only
+    /// in tag or datatype, are not.
+    #[test]
+    fn same_term_written_two_ways_compares_quoted_against_bare_only() {
+        use super::same_term_written_two_ways as same;
+        use serde_json::json;
+        assert!(same(&json!("\"Spain\"@en"), &json!("Spain")));
+        assert!(same(&json!("Spain"), &json!("\"Spain\"@en")));
+        assert!(same(
+            &json!("\"5\"^^<http://www.w3.org/2001/XMLSchema#integer>"),
+            &json!("5")
+        ));
+        assert!(same(&json!("\"a\"b\"@en"), &json!("a\"b")));
+        assert!(!same(&json!("\"Spain\"@en"), &json!("Spanien")));
+        assert!(!same(&json!("\"Spain\"@en"), &json!("\"Spain\"@es")));
+        assert!(!same(&json!("Spain"), &json!("Spain")));
+        assert!(!same(&json!(null), &json!("Spain")));
     }
 
     /// #86 — mode `'pgrdf'` must enforce BOTH constraint families.

@@ -45,6 +45,13 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
 
 ### Fixed
 
+- **`'pgrdf'` mode no longer reports each `sh:sparql` violation twice** (#168).
+  - pgRDF's own SHACL-SPARQL evaluator now takes the result path from the
+    `?path` binding, as SHACL §5.3.1 says.
+  - The merge with the shacl crate's results now recognises a literal written
+    in two forms (`"Spain"@en` and `Spain`) as one value.
+  - The W3C tests `node/sparql-001` to `-003` and `property/sparql-001`
+    reported twice the expected number of results.
 - **guide/06 described validation modes that have changed since 0.6.35.**
   - It said `sh:sparql` in a property shape is not evaluated. A test now shows
     it is, in `'native'` and `'pgrdf'` mode.
