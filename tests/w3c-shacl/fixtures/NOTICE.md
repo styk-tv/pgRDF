@@ -1,6 +1,6 @@
 # NOTICE — vendored W3C SHACL test fixtures
 
-The files under `core/` and `sparql/` are copied from, or derived from,
+The files under `core/`, `sparql/` and `sparql-pending/` are copied from, or derived from,
 the W3C SHACL test suite. They are not pgRDF's own work and are not
 covered by pgRDF's license; the W3C terms below apply to them.
 

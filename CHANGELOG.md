@@ -14,6 +14,15 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   run in a new two-file form of `tests/w3c-shacl/run.sh`: both files
   unmodified, two graphs, `validate(data, shapes)`. `complex/shacl-shacl` names
   one separate file as both graphs and runs in the one-graph form.
+- **W3C SHACL-SPARQL: all 23 tests vendored; 5 gated, 18 measured** (#189).
+  The 18 sit in `tests/w3c-shacl/fixtures/sparql-pending/`, and every CI run
+  measures them with `run.sh --pgrdf --pending` without gating on them. Tests
+  that expect `sht:Failure` pass only when `validate` itself refuses the shapes
+  graph. The gaps the first measurement found are filed: `sh:prefixes` not
+  applied (#190); SPARQL-based constraint components ignored, so `validate`
+  reports `conforms: true` (#191); the pre-binding rules not enforced (#192);
+  `$PATH`, `$shapesGraph` and `$currentShape` not substituted (#193); and
+  `langMatches` not translatable in FILTER (#194).
 
 ### Fixed
 
