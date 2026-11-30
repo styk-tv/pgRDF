@@ -2532,6 +2532,38 @@ ex:CourseTaughtByOneProfessor a sh:NodeShape ;
         );
     }
 
+    /// guide/06 says `sh:sparql` inside a nested property shape
+    /// (`sh:property [ … sh:sparql … ]`) is not evaluated and reports
+    /// `conforms: true`. This measures that case: the nested shape has no
+    /// targets of its own, its focus nodes come from the parent node shape,
+    /// and `$PATH` is its `sh:path`. Only `ex:invalid` violates.
+    #[pg_test]
+    fn sparql_in_a_nested_property_shape_is_evaluated() {
+        let g: i64 = 8585;
+        load_one_graph(
+            g,
+            "@prefix sh: <http://www.w3.org/ns/shacl#> .
+             @prefix ex: <http://ex/> .
+             ex:S a sh:NodeShape ; sh:targetClass ex:Country ;
+               sh:property [ sh:path ex:germanLabel ;
+                 sh:sparql [ a sh:SPARQLConstraint ; sh:select
+                   \"SELECT $this ?value WHERE { $this $PATH ?value . FILTER (!isLiteral(?value) || !langMatches(lang(?value), 'de')) }\" ] ] .
+             ex:valid a ex:Country ; ex:germanLabel \"Spanien\"@de .
+             ex:invalid a ex:Country ; ex:germanLabel \"Spain\"@en .",
+        );
+        for mode in ["native", "pgrdf"] {
+            let focus: std::collections::BTreeSet<String> = sparql_results(g, mode)
+                .into_iter()
+                .map(|(focus, _)| focus)
+                .collect();
+            assert_eq!(
+                focus,
+                std::collections::BTreeSet::from(["http://ex/invalid".to_string()]),
+                "{mode}: sh:sparql in a nested property shape must report ex:invalid only"
+            );
+        }
+    }
+
     /// `sh:deactivated true` turns the shape off for every focus node, in
     /// both modes.
     #[pg_test]
