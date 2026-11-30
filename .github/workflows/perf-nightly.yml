@@ -47,9 +47,9 @@ jobs:
       PGRDF_RUNTIME: docker
       PGRDF_BUILD_RUNTIME: docker
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch; toolchain input defaults to stable
 
       - uses: ./.github/actions/setup-pgrx
         with:
@@ -59,7 +59,7 @@ jobs:
       # path the regression job in ci.yml uses; the TF-10 runner
       # bind-mounts these into the postgres sidecar.
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       # The Justfile recipes below need `just` itself. ubuntu-22.04
       # doesn't ship it; taiki-e/install-action pulls a precompiled
@@ -67,7 +67,7 @@ jobs:
       # (`just: command not found`, exit 127) — the workflow was
       # added in v0.5.20 without this step.
       - name: Install just
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: just
 
@@ -151,7 +151,7 @@ jobs:
       # retention default; bump if we ever want longer history.
       - name: Upload perf snapshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: perf-snapshots-${{ github.run_id }}
           path: target/perf-report.lubm-*.json
@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload benchmark history + HTML report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: perf-history-${{ github.run_id }}
           path: target/perf-history/

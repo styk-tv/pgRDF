@@ -197,7 +197,7 @@ jobs:
       tag: ${{ steps.v.outputs.tag }}
       ver: ${{ steps.v.outputs.ver }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Resolve tag/version
         id: v
@@ -216,7 +216,7 @@ jobs:
           echo "ver=${TAG#v}"  >> "$GITHUB_OUTPUT"
 
       - name: Install ORAS
-        uses: oras-project/setup-oras@v1
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
 
       - name: Download release tarball (matrix slice)
         env:
@@ -279,7 +279,7 @@ jobs:
       # Per PROVENANCE.md, the downstream update-latest-md workflow
       # refuses to advance LATEST.md unless this verifies.
       - name: Attest leaf
-        uses: actions/attest-build-provenance@v1
+        uses: actions/attest-build-provenance@ef244123eb79f2f7a7e75d99086184180e6d0018 # v1.4.4
         with:
           subject-name: ${{ steps.push.outputs.repo }}
           subject-digest: ${{ steps.push.outputs.digest }}
@@ -298,7 +298,7 @@ jobs:
     env:
       REG: ghcr.io/styk-tv/pgrdf-bundle
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Resolve tag/version
         id: v
@@ -311,7 +311,7 @@ jobs:
           echo "ver=$VER" >> "$GITHUB_OUTPUT"
 
       - name: Install ORAS
-        uses: oras-project/setup-oras@v1
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
 
       - name: ghcr login
         run: echo "${{ github.token }}" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
@@ -351,7 +351,7 @@ jobs:
       # to confirm the multi-arch / multi-PG bundle is the same one this
       # workflow run produced.
       - name: Attest aggregate index
-        uses: actions/attest-build-provenance@v1
+        uses: actions/attest-build-provenance@ef244123eb79f2f7a7e75d99086184180e6d0018 # v1.4.4
         with:
           subject-name: ${{ steps.index.outputs.repo }}
           subject-digest: ${{ steps.index.outputs.digest }}
