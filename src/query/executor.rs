@@ -6618,6 +6618,19 @@ fn translate_function_call(
         Function::StrEnds => translate_string_fn(args, anchors, |s, suffix| {
             format!("(right({s}, length({suffix})) = {suffix})")
         }),
+        // langMatches(tag, range), SPARQL 1.1 §17.4.3.2: RFC 4647 §3.3.1
+        // basic filtering. "*" matches any non-empty tag; any other range
+        // matches a tag equal to it or starting with it followed by "-",
+        // ignoring case. `LANG(?v)` of an untagged term is "", which no
+        // range matches. A NULL operand leaves the CASE NULL, so the row
+        // is dropped, as a SPARQL type error would be.
+        Function::LangMatches => translate_string_fn(args, anchors, |tag, range| {
+            format!(
+                "(CASE WHEN {range} = '*' THEN {tag} <> '' \
+                 ELSE (lower({tag}) = lower({range}) \
+                    OR left(lower({tag}), length({range}) + 1) = (lower({range}) || '-')) END)"
+            )
+        }),
         // STR / LANG / DATATYPE / UCASE / LCASE / STRLEN etc. aren't
         // boolean — they're text- or numeric-valued and surface inside
         // other comparisons via expr_to_lexical_sql / expr_to_numeric_sql.

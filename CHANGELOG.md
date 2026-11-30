@@ -23,6 +23,11 @@ once we cut v1.0; pre-1.0 minor bumps may include breaking changes.
   reports `conforms: true` (#191); the pre-binding rules not enforced (#192);
   `$PATH`, `$shapesGraph` and `$currentShape` not substituted (#193); and
   `langMatches` not translatable in FILTER (#194).
+- **SPARQL: `langMatches` in `FILTER`** (#194), with RFC 4647 basic filtering:
+  `"*"` matches any language-tagged literal; any other range matches a tag that
+  equals it or starts with it followed by `-`, ignoring case. It was refused
+  as not translatable. New W3C-shape fixtures 54 and 55, both checked against
+  the reference SPARQL engine.
 
 ### Fixed
 

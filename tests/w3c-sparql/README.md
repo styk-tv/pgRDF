@@ -21,12 +21,13 @@ is one test:
 ```
 
 Phase 6 step 2 (v0.3) shipped the runner + 5 starter tests; the
-suite has since grown to **53 hand-authored fixtures**: SELECT / ASK
+suite has since grown to **55 hand-authored fixtures**: SELECT / ASK
 (01-23), GRAPH (24-26), UPDATE (27-29), CONSTRUCT (30-35), property
 paths (36-41), OPTIONAL / VALUES / BIND / aggregates (42-45), DESCRIBE
 (46), type-aware ORDER BY (47), RDFS and OWL 2 RL reasoning profiles
 (48-49), TriG and N-Quads loads queried by GRAPH (50-51), and
-expression functions and aggregates over expressions (52-53). They are
+expression functions and aggregates over expressions (52-53), and
+`langMatches` with a range and with `"*"` (54-55). They are
 written by hand in the W3C test layout; none is copied from the W3C
 suite. The **actual W3C SPARQL 1.1 manifest
 runner** — reading
