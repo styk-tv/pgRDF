@@ -188,13 +188,13 @@ a pending test passes, it moves to `fixtures/sparql/` and is gated from
 then on. Every pending test fails on an engine gap tracked in its own
 issue.
 
-Measured in `'pgrdf'` mode on CI runs 46372076410 and 46376673373, after
-`sh:prefixes` (#190), `langMatches` (#194) and `$PATH` (#193):
+Measured in `'pgrdf'` mode on CI runs 46372076410 and 46408932422, after
+`sh:prefixes` (#190), `langMatches` (#194), `$PATH` (#193) and the
+once-per-violation fix (#168):
 
 | W3C test | W3C expects | pgRDF | Set | Gap |
 |---|---|---|---|---|
-| `node/prefixes-001`, `pre-binding/pre-binding-005` | `conforms false` | `conforms false`, same result count as W3C | gated | |
-| `node/sparql-001`, `-002`, `-003`, `property/sparql-001` | `conforms false` | `conforms false`, each result reported twice | gated | #168 |
+| `node/prefixes-001`, `node/sparql-001` to `-003`, `pre-binding/pre-binding-005`, `property/sparql-001` | `conforms false` | `conforms false`, same result count as W3C | gated | |
 | `pre-binding/unsupported-sparql-003` | `sht:Failure` | refused: `SERVICE` is unsupported | gated | |
 | `pre-binding/unsupported-sparql-002` | `sht:Failure` | refused, incidentally: `empty BGP` | gated | #192, #195 |
 | `pre-binding/unsupported-sparql-005` | `sht:Failure` | refused, incidentally: parse error after `$this` is substituted | gated | #192 |
