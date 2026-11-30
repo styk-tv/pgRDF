@@ -168,6 +168,14 @@ jobs:
           GLIBC_FLOOR=$(objdump -T "${OUT}/lib/pgrdf.so" 2>/dev/null \
             | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -V | tail -1 || true)
           [ -n "${GLIBC_FLOOR}" ] || GLIBC_FLOOR="unknown"
+          # The builder base this artifact was built FROM, read from the
+          # Containerfile the build above used: the tag (same form as
+          # before, e.g. rust:1.99.1-trixie) and, separately, its digest.
+          BUILD_BASE_REF=$(sed -n 's/^FROM \(docker\.io\/library\/rust:[^ ]*@sha256:[0-9a-f]\{64\}\) AS builder$/\1/p' compose/builder.Containerfile)
+          [ -n "${BUILD_BASE_REF}" ] || { echo "::error::no digest-pinned 'AS builder' base in compose/builder.Containerfile"; exit 1; }
+          BUILD_BASE_NAME="${BUILD_BASE_REF%@*}"
+          BUILD_BASE="${BUILD_BASE_NAME#docker.io/library/}"
+          BUILD_BASE_DIGEST="${BUILD_BASE_REF#*@}"
           cat > "${OUT}/MANIFEST.json" <<JSON
           {
             "component": "pgrdf",
@@ -176,12 +184,12 @@ jobs:
             "runtime": { "fn": "pgrdf.version()", "value": "${VER}", "source": "env!(CARGO_PKG_VERSION) compile-time; asserted == tag pre-build + boot-gated in oci-publish" },
             "install_sql": "${INSTALL_SQL}",
             "upgrade_sql": "${UPGRADE_SQL}",
-            "platform": { "pg_major": "${{ matrix.pg }}", "arch": "${{ matrix.arch }}", "base": "postgres:18-trixie (glibc)", "build_base": "rust:1.99.1-trixie", "glibc_floor": "${GLIBC_FLOOR}" },
+            "platform": { "pg_major": "${{ matrix.pg }}", "arch": "${{ matrix.arch }}", "base": "postgres:18-trixie (glibc)", "build_base": "${BUILD_BASE}", "build_base_digest": "${BUILD_BASE_DIGEST}", "glibc_floor": "${GLIBC_FLOOR}" },
             "build": { "tag": "${GITHUB_REF_NAME}", "git_sha": "${GITHUB_SHA}", "built": "${BUILT}" },
             "integrity": "SHA256SUMS (sibling file)"
           }
           JSON
-          echo "MANIFEST platform: base=postgres:18-trixie build_base=rust:1.99.1-trixie arch=${{ matrix.arch }} glibc_floor=${GLIBC_FLOOR}"
+          echo "MANIFEST platform: base=postgres:18-trixie build_base=${BUILD_BASE}@${BUILD_BASE_DIGEST} arch=${{ matrix.arch }} glibc_floor=${GLIBC_FLOOR}"
           # SHA256SUMS hashes every file INCLUDING MANIFEST.json (covers it for integrity).
           ( cd "${OUT}" && find . -type f ! -name SHA256SUMS -print0 | xargs -0 sha256sum > SHA256SUMS )
           tar czf "${OUT}.tar.gz" "${OUT}"

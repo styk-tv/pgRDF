@@ -233,13 +233,20 @@ jobs:
             pgrdf-builder:pg18
           ls -la compose/extensions/lib compose/extensions/share/extension
       - name: Pre-pull postgres image (retry on transient Hub flakes)
+        env:
+          # Pinned by digest; the same pin as PG_BASE_IMAGE in
+          # oci-publish.yml. compose.yml names the image by tag (the tag
+          # follows PG_MAJOR), so the pinned image is tagged locally and
+          # `docker compose up` uses it without pulling.
+          PG_IMAGE: docker.io/library/postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         run: |
           set -euo pipefail
           # Docker Hub occasionally returns 5xx on anonymous pulls.
           # Retry up to 5× with a short backoff so a transient Hub
           # flake doesn't fail the whole job.
           for i in 1 2 3 4 5; do
-            if docker pull docker.io/library/postgres:18-trixie; then
+            if docker pull "${PG_IMAGE}"; then
+              docker tag "${PG_IMAGE}" docker.io/library/postgres:18-trixie
               exit 0
             fi
             echo "pull attempt $i failed; sleeping before retry"

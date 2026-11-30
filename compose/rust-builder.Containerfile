@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.4
+# syntax=docker/dockerfile:1.4@sha256:9ba7531bd80fb0a858632727cf7a112fbfd19b17e94c4e84ced81e24ef1a0dbc
 #
 # ck-rust-builder — the shared Rust builder, per SPEC.RUST-BUILDER.CK.v3.11.
 #
@@ -15,8 +15,11 @@
 #   docker build -t ck-rust-builder:trixie-pg18 -f compose/rust-builder.Containerfile .
 #
 # See the entrypoint for the run-time contract.
+#
+# The front end and the base are pinned by digest, as in
+# compose/builder.Containerfile (which explains how to move a pin).
 
-FROM docker.io/library/rust:1.99.1-trixie
+FROM docker.io/library/rust:1.99.1-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07
 
 ARG PG_MAJOR=18
 ENV PG_MAJOR=${PG_MAJOR}
