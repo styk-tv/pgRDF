@@ -315,6 +315,10 @@ mod tests {
     /// opened with a plain GRANT; the per-call figures stay PUBLIC.
     #[pg_test]
     fn maintenance_functions_are_not_public() {
+        // The GRANTs below rewrite the schema's catalog row; the
+        // partition-DDL gate comes first, the outermost lock, so this test
+        // never holds that row while waiting on a test creating a graph.
+        crate::storage::partition::acquire_partition_ddl_gate();
         let public_may = |f: &str| -> bool {
             Spi::get_one_with_args::<bool>(
                 "SELECT has_function_privilege('public', $1, 'EXECUTE')",

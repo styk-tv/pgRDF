@@ -1509,6 +1509,14 @@ mod tests {
                 .unwrap()
                 .unwrap();
         assert_eq!(rows, 3 * N + 2 * BLANKS);
+        // The reads are planned from statistics. If autovacuum analysed the
+        // dictionary while it was near-empty, every dictionary scan is
+        // estimated at one row and the read is driven from the dictionary:
+        // a cross product that does not finish at this size (#186). Analyse
+        // what this test loaded, so the reads are planned as they are once
+        // autovacuum has seen a load.
+        Spi::run("ANALYZE pgrdf._pgrdf_dictionary").unwrap();
+        Spi::run("ANALYZE pgrdf._pgrdf_quads_g986122").unwrap();
 
         let reference = read(986122);
         assert_eq!(reference.asserted, rows);

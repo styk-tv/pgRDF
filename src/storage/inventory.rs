@@ -1027,7 +1027,13 @@ mod tests {
             .unwrap()
     }
 
+    /// The partition-DDL gate is taken first, as `writer_role` in
+    /// partition.rs does: the GRANTs rewrite the schema's catalog row and
+    /// lock the quad table, a test creating a graph holds the gate and then
+    /// the quad table exclusively, and the module rule is that the gate is
+    /// the outermost lock. Without it two tests deadlock.
     fn app_role(name: &str) {
+        crate::storage::partition::acquire_partition_ddl_gate();
         Spi::run(&format!("CREATE ROLE {name} NOLOGIN")).unwrap();
         Spi::run(&format!("GRANT USAGE ON SCHEMA pgrdf TO {name}")).unwrap();
         Spi::run(&format!(

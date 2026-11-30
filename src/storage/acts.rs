@@ -712,8 +712,13 @@ mod tests {
             .unwrap()
     }
 
-    /// A role holding the grants the install guide documents.
+    /// A role holding the grants the install guide documents. The
+    /// partition-DDL gate is taken first, as `writer_role` in partition.rs
+    /// does: the gate is the outermost lock, and a GRANT that rewrites the
+    /// schema's catalog row before it deadlocks against a test creating a
+    /// graph.
     fn app_role(name: &str) {
+        crate::storage::partition::acquire_partition_ddl_gate();
         Spi::run(&format!("CREATE ROLE {name} NOLOGIN")).unwrap();
         Spi::run(&format!("GRANT USAGE ON SCHEMA pgrdf TO {name}")).unwrap();
         Spi::run(&format!(
